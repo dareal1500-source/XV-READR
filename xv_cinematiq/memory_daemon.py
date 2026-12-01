@@ -38,15 +38,15 @@ def _require_https(url: str) -> None:
         raise ValueError(f"Refusing to send credentials over non-HTTPS URL: {url}")
 
 
-class _HttpsOnlyRedirect(request.HTTPRedirectHandler):
-    """Blocks redirects that would downgrade HTTPS to HTTP and leak the bearer token."""
+class _NoRedirect(request.HTTPRedirectHandler):
+    """Refuses every redirect: urllib would resend the Authorization header to the new
+    location, which could hand the bearer token to another site or over plain HTTP."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        _require_https(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        raise ValueError(f"Refusing redirect from {req.full_url} to {newurl}; sync URLs must not redirect.")
 
 
-_opener = request.build_opener(_HttpsOnlyRedirect)
+_opener = request.build_opener(_NoRedirect)
 
 
 def _default_post(url: str, data: Dict[str, Any], token: str) -> None:
@@ -100,6 +100,9 @@ class ClaudeSupermemoryEngine:
         self.pending_sync: Dict[str, List[Dict[str, Any]]] = {"supermemory": [], "fastio": []}
         self.lock = threading.Lock()  # guards buffer/context/counters
         self.sync_lock = threading.Lock()  # one remote sync at a time; shutdown waits on it
+        self.send_lock = threading.Lock()  # one Claude request at a time, so turns never interleave
+        self._tools: Optional[List[Dict[str, Any]]] = None  # last tool list, reused for tool results
+        self._closed = False
         self._stop = threading.Event()
 
         self.daemon_thread: Optional[threading.Thread] = None
@@ -180,17 +183,30 @@ class ClaudeSupermemoryEngine:
 
     def send_prompt(self, user_prompt: str, tools: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """Sends a prompt to Claude with memory context. Flushes memory every 2 prompts."""
+        with self.lock:
+            if self.memory_buffer and self.memory_buffer[-1].get("awaiting_tools"):
+                raise RuntimeError("Claude is waiting for tool results; call send_tool_results() first.")
         return self._send({"role": "user", "content": user_prompt, "kind": "prompt", "awaiting_tools": False}, tools)
 
     def send_tool_results(self, results: List[Dict[str, Any]], tools: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """Continues a turn after Claude asked for tools.
 
         results: [{"tool_use_id": ..., "content": "...", "is_error": False}, ...] — one per tool call, all together.
+        tools defaults to the tool list from the request that asked for them.
         """
+        if tools is None:
+            tools = self._tools
         blocks = [{"type": "tool_result", **r} for r in results]
         return self._send({"role": "user", "content": blocks, "kind": "tool_result", "awaiting_tools": False}, tools)
 
     def _send(self, entry: Dict[str, Any], tools: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+        with self.send_lock:
+            if self._closed:
+                raise RuntimeError("Engine is shut down.")
+            self._tools = tools
+            return self._send_locked(entry, tools)
+
+    def _send_locked(self, entry: Dict[str, Any], tools: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
         with self.lock:
             self.memory_buffer.append(entry)
             messages = [
@@ -209,9 +225,8 @@ class ClaudeSupermemoryEngine:
             kwargs["tools"] = tools
 
         def rollback() -> None:
-            with self.lock:
-                if entry in self.memory_buffer:
-                    self.memory_buffer.remove(entry)
+            with self.lock:  # remove this exact object, not an earlier equal-looking prompt
+                self.memory_buffer = [e for e in self.memory_buffer if e is not entry]
 
         try:
             response = self.client.beta.messages.create(**kwargs)
@@ -249,11 +264,18 @@ class ClaudeSupermemoryEngine:
         }
 
     def shutdown(self) -> bool:
-        """Stops the timer, waits for any in-flight sync, then flushes. Returns False if data is still unsynced."""
+        """Stops new prompts, waits for an in-flight request and sync, then flushes.
+
+        Returns False if data is still unsynced or a tool turn was left unfinished.
+        """
+        with self.send_lock:  # waits for an active Claude request to finish
+            self._closed = True
         self._stop.set()
         if self.daemon_thread:
             self.daemon_thread.join()
         synced = self.flush()  # flush() takes sync_lock, so it waits for an active timer sync
-        if not synced:
-            logger.warning("Shutdown with unsynced memory: %s", {k: len(v) for k, v in self.pending_sync.items()})
-        return synced
+        unfinished = len(self.memory_buffer)
+        if not synced or unfinished:
+            logger.warning("Shutdown incomplete: unsynced=%s, unfinished turn entries=%d",
+                           {k: len(v) for k, v in self.pending_sync.items()}, unfinished)
+        return synced and not unfinished

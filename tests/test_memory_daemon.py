@@ -129,10 +129,12 @@ def test_rejects_http_mirror():
         md._default_post("http://example.com", {}, "tok")
 
 
-def test_https_redirect_downgrade_blocked():
-    handler = md._HttpsOnlyRedirect()
-    with pytest.raises(ValueError):
-        handler.redirect_request(None, None, 302, "", {}, "http://evil.example.com")
+def test_redirects_refused():
+    handler = md._NoRedirect()
+    req = SimpleNamespace(full_url="https://api.supermemory.ai/v3/documents")
+    for target in ("http://evil.example.com", "https://evil.example.com"):
+        with pytest.raises(ValueError):
+            handler.redirect_request(req, None, 302, "", {}, target)
 
 
 def test_tool_use_preserved_and_continued():
@@ -145,7 +147,10 @@ def test_tool_use_preserved_and_continued():
     out = eng.send_prompt("find x", tools=[{"name": "lookup"}])
     assert out["tool_calls"] == [{"id": "tu_1", "name": "lookup", "input": {"q": "x"}}]
     assert eng.flush() is True and len(eng.memory_buffer) == 2  # open tool turn is not flushed
-    out = eng.send_tool_results([{"tool_use_id": "tu_1", "content": "42"}], tools=[{"name": "lookup"}])
+    with pytest.raises(RuntimeError):
+        eng.send_prompt("new question")  # must answer the tool call first
+    out = eng.send_tool_results([{"tool_use_id": "tu_1", "content": "42"}])
+    assert client.calls[-1]["tools"] == [{"name": "lookup"}]  # tool list reused by default
     assert out["reply"] == "done"
     sent = client.calls[-1]["messages"]
     assert sent[1]["content"][1]["type"] == "tool_use"
@@ -177,3 +182,20 @@ def test_shutdown_waits_for_inflight_sync():
     s.join(5)
     t.join(5)
     assert result == [True] and done
+
+
+def test_failed_prompt_removed_by_identity():
+    client = FakeClient()
+    eng = make(client=client)
+    eng.send_prompt("a")
+    client.fail = True
+    with pytest.raises(RuntimeError):
+        eng.send_prompt("a")  # same text as the first prompt
+    assert [e["kind"] for e in eng.memory_buffer] == ["prompt", "assistant"]
+
+
+def test_shutdown_blocks_new_prompts():
+    eng = make()
+    assert eng.shutdown() is True
+    with pytest.raises(RuntimeError):
+        eng.send_prompt("late")
