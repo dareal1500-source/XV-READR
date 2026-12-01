@@ -1,0 +1,196 @@
+{
+  "base_name": "XV_Cinematiq_Command_Center",
+  "owner": "XV Industries LLC",
+  "tables": [
+    {
+      "table_name": "Episodes_Master",
+      "fields": [
+        {
+          "name": "Episode_ID",
+          "type": "AutoNumber"
+        },
+        {
+          "name": "Last_Modified",
+          "type": "LastModifiedTime",
+          "watched_fields": [
+            "Status"
+          ]
+        },
+        {
+          "name": "Series_Title",
+          "type": "SingleLineText",
+          "default": "DEUCE DEEPLY"
+        },
+        {
+          "name": "Episode_Number",
+          "type": "Number"
+        },
+        {
+          "name": "Episode_Title",
+          "type": "SingleLineText"
+        },
+        {
+          "name": "Status",
+          "type": "SingleSelect",
+          "options": [
+            "Draft",
+            "Render",
+            "Processing",
+            "Ready_For_Distribution",
+            "Published"
+          ]
+        },
+        {
+          "name": "Account_Tier",
+          "type": "SingleSelect",
+          "options": [
+            "Lite_Free",
+            "Pro_Pending_Keys",
+            "Pro_Active",
+            "Creator_Supreme"
+          ]
+        },
+        {
+          "name": "Fountain_Script_Body",
+          "type": "LongText"
+        },
+        {
+          "name": "Soundtrack_Profile",
+          "type": "SingleSelect",
+          "options": [
+            "Al_Green_Velvet_Soul",
+            "Curtis_Mayfield_Gritty_Horns"
+          ]
+        },
+        {
+          "name": "Master_4K_Video_URL",
+          "type": "URL"
+        },
+        {
+          "name": "Vertical_9_16_Clip_URL",
+          "type": "URL"
+        },
+        {
+          "name": "FastIO_Workspace_Link",
+          "type": "URL"
+        },
+        {
+          "name": "Supermemory_Thread_ID",
+          "type": "SingleLineText"
+        }
+      ]
+    },
+    {
+      "table_name": "Character_Vault",
+      "fields": [
+        {
+          "name": "Character_Name",
+          "type": "SingleLineText"
+        },
+        {
+          "name": "Moniker",
+          "type": "SingleLineText"
+        },
+        {
+          "name": "Visual_Reference_Prompt",
+          "type": "LongText"
+        },
+        {
+          "name": "Reference_Image_URL",
+          "type": "URL"
+        },
+        {
+          "name": "Cartesia_Voice_ID",
+          "type": "SingleLineText"
+        },
+        {
+          "name": "Signature_Catchphrases",
+          "type": "LongText"
+        }
+      ]
+    },
+    {
+      "table_name": "Merchandise_Designs",
+      "fields": [
+        {
+          "name": "Merch_ID",
+          "type": "AutoNumber"
+        },
+        {
+          "name": "Linked_Episode",
+          "type": "LinkToRecord",
+          "target": "Episodes_Master"
+        },
+        {
+          "name": "Catchphrase_Hook",
+          "type": "SingleLineText"
+        },
+        {
+          "name": "Status",
+          "type": "SingleSelect",
+          "options": [
+            "Idea",
+            "Deploy",
+            "Live"
+          ]
+        },
+        {
+          "name": "Mockup_Asset_URL",
+          "type": "URL"
+        },
+        {
+          "name": "Shopify_Product_URL",
+          "type": "URL"
+        },
+        {
+          "name": "TikTok_Shop_URL",
+          "type": "URL"
+        },
+        {
+          "name": "Retail_Price_USD",
+          "type": "Currency",
+          "default": 49.99
+        }
+      ]
+    },
+    {
+      "table_name": "Vendor_Revenue_Ledger",
+      "fields": [
+        {
+          "name": "Month_Period",
+          "type": "SingleLineText"
+        },
+        {
+          "name": "Partner_Provider",
+          "type": "SingleSelect",
+          "options": [
+            "Cartesia AI",
+            "Digen AI"
+          ]
+        },
+        {
+          "name": "Affiliate_Tag",
+          "type": "SingleLineText",
+          "default": "affid=xv_industries_llc"
+        },
+        {
+          "name": "Gross_Referred_Compute_USD",
+          "type": "Currency"
+        },
+        {
+          "name": "XV_Vendor_Fee_25_Pct",
+          "type": "Formula",
+          "formula": "{Gross_Referred_Compute_USD} * 0.25"
+        },
+        {
+          "name": "Payout_Status",
+          "type": "SingleSelect",
+          "options": [
+            "Pending",
+            "Settled"
+          ]
+        }
+      ]
+    }
+  ]
+}
