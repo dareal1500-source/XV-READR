@@ -13,3 +13,10 @@
 ```
 python -m pytest
 ```
+
+## Memory daemon (`xv_cinematiq/memory_daemon.py`)
+Chats with Claude and saves the conversation to Supermemory every 2 prompts or 20 seconds.
+Set `ANTHROPIC_API_KEY` and `SUPERMEMORY_API_KEY` as environment variables (never in code).
+
+## Production pipeline (`pipeline/production_pipeline.json`)
+The 7-step plan: Airtable trigger → Claude script → Cartesia voice → Digen video → S3 vault → Shopify/TikTok merch → Airtable update. It is a design spec to build in Make, not an importable blueprint.
