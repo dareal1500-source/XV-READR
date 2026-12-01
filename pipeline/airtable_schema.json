@@ -10,6 +10,13 @@
           "type": "AutoNumber"
         },
         {
+          "name": "Last_Modified",
+          "type": "LastModifiedTime",
+          "watched_fields": [
+            "Status"
+          ]
+        },
+        {
           "name": "Series_Title",
           "type": "SingleLineText",
           "default": "DEUCE DEEPLY"

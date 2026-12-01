@@ -68,3 +68,15 @@ def test_merch_slug(core):
     m = core.trigger_creator_supreme_merch("Crowned in Drip! Built for the Culture.")
     assert "/products/crowned-in-drip-built-for-the-culture?" in m["checkout_url"]
     assert m["pricing"]["net_margin_usd"] == 27.99
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -1])
+def test_clearinghouse_rejects_bad_spend(core, bad):
+    with pytest.raises(ValueError):
+        core.calculate_vendor_clearinghouse(bad)
+
+
+@pytest.mark.parametrize("cost,price", [(-10, -5), (float("nan"), 10), (5, float("inf")), (30, 20)])
+def test_merch_rejects_bad_prices(core, cost, price):
+    with pytest.raises(ValueError):
+        core.trigger_creator_supreme_merch("Drip", base_cost=cost, retail_price=price)

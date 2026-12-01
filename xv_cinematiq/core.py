@@ -6,6 +6,7 @@ Copyright (c) 2026 XV Industries LLC. All Rights Reserved.
 
 import hashlib
 import logging
+import math
 import re
 from typing import Any, Dict
 
@@ -126,8 +127,8 @@ class XVCinematiqCore:
 
     def calculate_vendor_clearinghouse(self, gross_vendor_spend_usd: float) -> Dict[str, float]:
         """Calculates the 25% gross recurring vendor fee owed to XV Industries LLC."""
-        if gross_vendor_spend_usd < 0:
-            raise ValueError("Vendor spend cannot be negative.")
+        if not math.isfinite(gross_vendor_spend_usd) or gross_vendor_spend_usd < 0:
+            raise ValueError("Vendor spend must be a finite, non-negative amount.")
         fee = round(gross_vendor_spend_usd * self.vendor_fee_rate, 2)
         return {
             "gross_vendor_spend_usd": gross_vendor_spend_usd,
@@ -145,6 +146,8 @@ class XVCinematiqCore:
         slug = self._slugify(catchphrase)
         if not slug:
             raise ValueError("Catchphrase must contain letters or numbers.")
+        if not (math.isfinite(base_cost) and math.isfinite(retail_price)) or base_cost < 0:
+            raise ValueError("Prices must be finite and wholesale cost non-negative.")
         if retail_price <= base_cost:
             raise ValueError("Retail price must be above wholesale cost.")
         return {

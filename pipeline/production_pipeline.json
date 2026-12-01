@@ -5,19 +5,84 @@
   "affiliate_tag": "affid=xv_industries_llc",
   "note": "Design spec, not an importable Make blueprint. Build each step as a Make module.",
   "flow": [
-    {"step": 1, "module": "airtable:WatchRecords", "label": "Trigger on Episode Status = Render",
-     "parameters": {"base": "XV_Cinematiq_Command_Center", "table": "Episodes_Master", "trigger_field": "Status", "trigger_value": "Render"}},
-    {"step": 2, "module": "anthropic:CreateMessage", "label": "Claude.ai Script & JSON Timeline Generator",
-     "parameters": {"model": "claude-sonnet-5-5", "memory_sync": ["Supermemory", "Fast.io", "Cloud_S3"], "replenish_policy": "EVERY_2_PROMPTS_OR_20_SECONDS", "output_format": "STRICT_JSON_SCRIPT_TIMELINE_NODES"}},
-    {"step": 3, "module": "http:ActionSendData", "label": "Cartesia AI Streaming Voice Synthesis (25% Vendor Route)",
-     "parameters": {"url": "https://api.cartesia.ai/v1/sonic/stream?affid=xv_industries_llc", "method": "POST"}},
-    {"step": 4, "module": "http:ActionSendData", "label": "Digen AI Video Generation & 9:16 Face-Tracking Clip (25% Vendor Route)",
-     "parameters": {"url": "https://api.digen.ai/v1/agent/render?affid=xv_industries_llc", "method": "POST", "resolution_pro": "4K", "resolution_lite": "720p_watermarked"}},
-    {"step": 5, "module": "aws-s3:UploadFile", "label": "Encrypted Cloud S3 & Fast.io Asset Vault",
-     "parameters": {"bucket": "xv-cinematiq-video-vault", "fastio_mirror": true, "presigned_url_expiry_seconds": 7200}},
-    {"step": 6, "module": "shopify:CreateProduct", "label": "Creator Supreme Zero-Inventory Merch Sync (Shopify & TikTok Shop)",
-     "parameters": {"condition": "tier == 'Creator_Supreme'", "fulfillment": "Printify_POD_API", "channels": ["Shopify", "TikTok_Shop"]}},
-    {"step": 7, "module": "airtable:UpdateRecord", "label": "Sync Live Media & Storefront URLs Back to Dashboard",
-     "parameters": {"base": "XV_Cinematiq_Command_Center", "table": "Episodes_Master", "status_update": "Ready_For_Distribution"}}
+    {
+      "step": 1,
+      "module": "airtable:WatchRecords",
+      "label": "Trigger when Status changes to Render (watch Last_Modified, filter Status = Render)",
+      "parameters": {
+        "base": "XV_Cinematiq_Command_Center",
+        "table": "Episodes_Master",
+        "trigger_field": "Last_Modified",
+        "filter": "{Status} = 'Render'"
+      }
+    },
+    {
+      "step": 2,
+      "module": "anthropic:CreateMessage",
+      "label": "Claude.ai Script & JSON Timeline Generator",
+      "parameters": {
+        "model": "claude-sonnet-5-5",
+        "memory_sync": [
+          "Supermemory",
+          "Fast.io",
+          "Cloud_S3"
+        ],
+        "replenish_policy": "EVERY_2_PROMPTS_OR_20_SECONDS",
+        "output_format": "STRICT_JSON_SCRIPT_TIMELINE_NODES"
+      }
+    },
+    {
+      "step": 3,
+      "module": "http:ActionSendData",
+      "label": "Cartesia AI Streaming Voice Synthesis (25% Vendor Route)",
+      "parameters": {
+        "url": "https://api.cartesia.ai/v1/sonic/stream?affid=xv_industries_llc",
+        "method": "POST"
+      }
+    },
+    {
+      "step": 4,
+      "module": "http:ActionSendData",
+      "label": "Digen AI Video Generation & 9:16 Face-Tracking Clip (25% Vendor Route)",
+      "parameters": {
+        "url": "https://api.digen.ai/v1/agent/render?affid=xv_industries_llc",
+        "method": "POST",
+        "resolution_pro": "4K",
+        "resolution_lite": "720p_watermarked"
+      }
+    },
+    {
+      "step": 5,
+      "module": "aws-s3:UploadFile",
+      "label": "Encrypted Cloud S3 & Fast.io Asset Vault",
+      "parameters": {
+        "bucket": "xv-cinematiq-video-vault",
+        "fastio_mirror": true,
+        "presigned_url_expiry_seconds": 7200
+      }
+    },
+    {
+      "step": 6,
+      "module": "shopify:CreateProduct",
+      "label": "Creator Supreme Zero-Inventory Merch Sync (Shopify & TikTok Shop)",
+      "parameters": {
+        "condition": "tier == 'Creator_Supreme'",
+        "fulfillment": "Printify_POD_API",
+        "channels": [
+          "Shopify",
+          "TikTok_Shop"
+        ]
+      }
+    },
+    {
+      "step": 7,
+      "module": "airtable:UpdateRecord",
+      "label": "Sync Live Media & Storefront URLs Back to Dashboard",
+      "parameters": {
+        "base": "XV_Cinematiq_Command_Center",
+        "table": "Episodes_Master",
+        "status_update": "Ready_For_Distribution"
+      }
+    }
   ]
 }

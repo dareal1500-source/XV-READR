@@ -14,6 +14,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
 from urllib import request
+from urllib.parse import urlparse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("ClaudeMemoryDaemon")
@@ -32,15 +33,38 @@ SYSTEM_PROMPT = (
 PostFn = Callable[[str, Dict[str, Any], str], None]
 
 
+def _require_https(url: str) -> None:
+    if urlparse(url).scheme != "https":
+        raise ValueError(f"Refusing to send credentials over non-HTTPS URL: {url}")
+
+
+class _HttpsOnlyRedirect(request.HTTPRedirectHandler):
+    """Blocks redirects that would downgrade HTTPS to HTTP and leak the bearer token."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _require_https(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = request.build_opener(_HttpsOnlyRedirect)
+
+
 def _default_post(url: str, data: Dict[str, Any], token: str) -> None:
+    _require_https(url)
     req = request.Request(
         url,
         data=json.dumps(data).encode("utf-8"),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
         method="POST",
     )
-    with request.urlopen(req, timeout=5) as resp:
+    with _opener.open(req, timeout=5) as resp:
         resp.read()
+
+
+def _block_to_dict(block: Any) -> Dict[str, Any]:
+    if hasattr(block, "model_dump"):
+        return block.model_dump(mode="json", exclude_none=True)
+    return {k: v for k, v in vars(block).items() if v is not None}
 
 
 class ClaudeSupermemoryEngine:
@@ -56,6 +80,8 @@ class ClaudeSupermemoryEngine:
         self.supermemory_api_key = os.environ.get("SUPERMEMORY_API_KEY", "")
         self.fastio_api_key = os.environ.get("FASTIO_API_KEY", "")
         # Fast.io has no confirmed "sync" endpoint; leave unset until one is verified.
+        if fastio_sync_url:
+            _require_https(fastio_sync_url)
         self.fastio_sync_url = fastio_sync_url
         self._post = post_fn
 
@@ -67,9 +93,13 @@ class ClaudeSupermemoryEngine:
 
         self.prompt_counter = 0
         self.last_flush_timestamp = time.time()
+        # Each entry: {"role", "content", "kind": prompt|tool_result|assistant, "awaiting_tools": bool}
         self.memory_buffer: List[Dict[str, Any]] = []
-        self.hydrated_context: List[Dict[str, str]] = []
-        self.lock = threading.Lock()
+        self.hydrated_context: List[Dict[str, Any]] = []  # same entry shape as memory_buffer
+        # Entries flushed locally but not yet acknowledged by each destination.
+        self.pending_sync: Dict[str, List[Dict[str, Any]]] = {"supermemory": [], "fastio": []}
+        self.lock = threading.Lock()  # guards buffer/context/counters
+        self.sync_lock = threading.Lock()  # one remote sync at a time; shutdown waits on it
         self._stop = threading.Event()
 
         self.daemon_thread: Optional[threading.Thread] = None
@@ -86,62 +116,85 @@ class ClaudeSupermemoryEngine:
                 self.flush()
 
     def _take_complete_turns_locked(self) -> List[Dict[str, Any]]:
-        """Removes finished user/assistant pairs from the buffer; leaves an unanswered prompt."""
-        n = len(self.memory_buffer)
-        if n and self.memory_buffer[-1]["role"] == "user":
-            n -= 1
-        taken, self.memory_buffer = self.memory_buffer[:n], self.memory_buffer[n:]
+        """Removes entries up to the last finished assistant reply; an open turn stays buffered."""
+        end = 0
+        for i, e in enumerate(self.memory_buffer):
+            if e["kind"] == "assistant" and not e["awaiting_tools"]:
+                end = i + 1
+        taken, self.memory_buffer = self.memory_buffer[:end], self.memory_buffer[end:]
         return taken
 
-    def flush(self) -> int:
-        """Moves finished turns into context and pushes them to remote memory. Returns entries flushed."""
+    def flush(self) -> bool:
+        """Moves finished turns into context and syncs them. Returns True if nothing is left unsynced."""
         with self.lock:
             entries = self._take_complete_turns_locked()
             self.prompt_counter = 0
             self.last_flush_timestamp = time.time()
-            if not entries:
-                return 0
-            self.hydrated_context.extend({"role": e["role"], "content": e["content"]} for e in entries)
-            ctx = self.hydrated_context[-MAX_CONTEXT_MESSAGES:]
-            while ctx and ctx[0]["role"] != "user":  # the API needs history to start with a user turn
-                ctx = ctx[1:]
-            self.hydrated_context = ctx
+            if entries:
+                self.hydrated_context.extend(entries)
+                self._trim_context_locked()
 
-        # Network calls happen outside the lock so prompts are never blocked by a slow sync.
-        snapshot = {"timestamp": time.time(), "entries": entries}
-        self._safe_post(
-            SUPERMEMORY_URL,
-            {"content": json.dumps(snapshot), "metadata": {"platform": "XV_Cinematiq"}},
-            self.supermemory_api_key,
-        )
-        if self.fastio_sync_url:
-            self._safe_post(
-                self.fastio_sync_url,
-                {"workspace": "xv-cinematiq-memory", "snapshot": snapshot},
-                self.fastio_api_key,
-            )
-        # TODO: S3 archive is not built yet (needs boto3 + bucket credentials).
-        logger.info(f"Memory flush complete: {len(entries)} entries.")
-        return len(entries)
+        # Network calls happen outside the main lock so prompts are never blocked by a slow sync.
+        with self.sync_lock:
+            if entries:
+                for dest in self.pending_sync:
+                    self.pending_sync[dest].extend(entries)
+            self._sync_destination("supermemory", SUPERMEMORY_URL, self.supermemory_api_key,
+                                   lambda snap: {"content": json.dumps(snap), "metadata": {"platform": "XV_Cinematiq"}})
+            if self.fastio_sync_url:
+                self._sync_destination("fastio", self.fastio_sync_url, self.fastio_api_key,
+                                       lambda snap: {"workspace": "xv-cinematiq-memory", "snapshot": snap})
+            else:
+                self.pending_sync["fastio"].clear()
+            # TODO: S3 archive is not built yet (needs boto3 + bucket credentials).
+            return not any(self.pending_sync.values())
 
-    def _safe_post(self, url: str, data: Dict[str, Any], token: str) -> None:
-        if not token:
-            logger.warning(f"Skipped sync to {url}: no API key set.")
+    def _trim_context_locked(self) -> None:
+        ctx = self.hydrated_context
+        start = max(0, len(ctx) - MAX_CONTEXT_MESSAGES)
+        # History must start with a plain user prompt, not an assistant turn or a tool result.
+        while start < len(ctx) and ctx[start]["kind"] != "prompt":
+            start += 1
+        self.hydrated_context = ctx[start:]
+
+    def _sync_destination(self, dest: str, url: str, token: str, build: Callable[[Dict[str, Any]], Dict[str, Any]]) -> None:
+        batch = self.pending_sync[dest]
+        if not batch:
             return
+        if not token:
+            logger.warning(f"Skipped {dest} sync: no API key set. {len(batch)} entries kept for retry.")
+            return
+        snapshot = {
+            "timestamp": time.time(),
+            "entries": [{"role": e["role"], "content": e["content"]} for e in batch],
+        }
         try:
-            self._post(url, data, token)
+            self._post(url, build(snapshot), token)
         except Exception as exc:
-            logger.warning(f"Remote sync warning for {url}: {exc}")
+            logger.warning(f"{dest} sync failed ({exc}); {len(batch)} entries kept for retry.")
+            return
+        batch.clear()
+        logger.info(f"{dest} sync complete.")
 
     # ---------- Claude ----------
 
     def send_prompt(self, user_prompt: str, tools: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """Sends a prompt to Claude with memory context. Flushes memory every 2 prompts."""
-        entry = {"role": "user", "content": user_prompt, "ts": time.time()}
+        return self._send({"role": "user", "content": user_prompt, "kind": "prompt", "awaiting_tools": False}, tools)
+
+    def send_tool_results(self, results: List[Dict[str, Any]], tools: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+        """Continues a turn after Claude asked for tools.
+
+        results: [{"tool_use_id": ..., "content": "...", "is_error": False}, ...] — one per tool call, all together.
+        """
+        blocks = [{"type": "tool_result", **r} for r in results]
+        return self._send({"role": "user", "content": blocks, "kind": "tool_result", "awaiting_tools": False}, tools)
+
+    def _send(self, entry: Dict[str, Any], tools: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
         with self.lock:
             self.memory_buffer.append(entry)
-            messages = self.hydrated_context + [
-                {"role": m["role"], "content": m["content"]} for m in self.memory_buffer
+            messages = [
+                {"role": m["role"], "content": m["content"]} for m in self.hydrated_context + self.memory_buffer
             ]
 
         kwargs: Dict[str, Any] = {
@@ -155,34 +208,52 @@ class ClaudeSupermemoryEngine:
         if tools:
             kwargs["tools"] = tools
 
-        try:
-            response = self.client.beta.messages.create(**kwargs)
-        except Exception:
-            with self.lock:  # drop the unanswered prompt so history stays valid
-                if entry in self.memory_buffer:
-                    self.memory_buffer.remove(entry)
-            raise
-
-        if response.stop_reason == "refusal":
+        def rollback() -> None:
             with self.lock:
                 if entry in self.memory_buffer:
                     self.memory_buffer.remove(entry)
-            return {"reply": "", "refused": True, "prompt_count_since_flush": self.prompt_counter}
 
-        reply = "".join(b.text for b in response.content if b.type == "text")
+        try:
+            response = self.client.beta.messages.create(**kwargs)
+        except Exception:
+            rollback()  # keep history valid for the next call
+            raise
+
+        if response.stop_reason == "refusal":
+            rollback()
+            return {"reply": "", "refused": True, "tool_calls": [], "prompt_count_since_flush": self.prompt_counter}
+
+        content = [_block_to_dict(b) for b in response.content]
+        reply = "".join(b.get("text", "") for b in content if b.get("type") == "text")
+        tool_calls = [
+            {"id": b["id"], "name": b["name"], "input": b.get("input", {})}
+            for b in content if b.get("type") == "tool_use"
+        ]
 
         with self.lock:
-            self.memory_buffer.append({"role": "assistant", "content": reply, "ts": time.time()})
-            self.prompt_counter += 1
+            self.memory_buffer.append(
+                {"role": "assistant", "content": content, "kind": "assistant", "awaiting_tools": bool(tool_calls)}
+            )
+            if not tool_calls:
+                self.prompt_counter += 1
             count = self.prompt_counter
         if count >= FLUSH_EVERY_PROMPTS:
             logger.info("2-prompt threshold reached. Flushing memory...")
             self.flush()
 
-        return {"reply": reply, "stop_reason": response.stop_reason, "prompt_count_since_flush": self.prompt_counter}
+        return {
+            "reply": reply,
+            "tool_calls": tool_calls,  # run these, then call send_tool_results()
+            "stop_reason": response.stop_reason,
+            "prompt_count_since_flush": self.prompt_counter,
+        }
 
-    def shutdown(self) -> None:
+    def shutdown(self) -> bool:
+        """Stops the timer, waits for any in-flight sync, then flushes. Returns False if data is still unsynced."""
         self._stop.set()
         if self.daemon_thread:
-            self.daemon_thread.join(timeout=2)
-        self.flush()
+            self.daemon_thread.join()
+        synced = self.flush()  # flush() takes sync_lock, so it waits for an active timer sync
+        if not synced:
+            logger.warning("Shutdown with unsynced memory: %s", {k: len(v) for k, v in self.pending_sync.items()})
+        return synced
