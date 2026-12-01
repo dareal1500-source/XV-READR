@@ -183,9 +183,6 @@ class ClaudeSupermemoryEngine:
 
     def send_prompt(self, user_prompt: str, tools: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """Sends a prompt to Claude with memory context. Flushes memory every 2 prompts."""
-        with self.lock:
-            if self.memory_buffer and self.memory_buffer[-1].get("awaiting_tools"):
-                raise RuntimeError("Claude is waiting for tool results; call send_tool_results() first.")
         return self._send({"role": "user", "content": user_prompt, "kind": "prompt", "awaiting_tools": False}, tools)
 
     def send_tool_results(self, results: List[Dict[str, Any]], tools: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -194,15 +191,24 @@ class ClaudeSupermemoryEngine:
         results: [{"tool_use_id": ..., "content": "...", "is_error": False}, ...] — one per tool call, all together.
         tools defaults to the tool list from the request that asked for them.
         """
-        if tools is None:
-            tools = self._tools
         blocks = [{"type": "tool_result", **r} for r in results]
         return self._send({"role": "user", "content": blocks, "kind": "tool_result", "awaiting_tools": False}, tools)
 
     def _send(self, entry: Dict[str, Any], tools: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+        # Every state check and the tool-list choice happen under send_lock, so a concurrent
+        # prompt cannot slip in between a tool call and its results.
         with self.send_lock:
             if self._closed:
                 raise RuntimeError("Engine is shut down.")
+            with self.lock:
+                awaiting = bool(self.memory_buffer) and self.memory_buffer[-1].get("awaiting_tools")
+            if entry["kind"] == "prompt" and awaiting:
+                raise RuntimeError("Claude is waiting for tool results; call send_tool_results() first.")
+            if entry["kind"] == "tool_result":
+                if not awaiting:
+                    raise RuntimeError("No tool call is waiting for results.")
+                if tools is None:
+                    tools = self._tools
             self._tools = tools
             return self._send_locked(entry, tools)
 

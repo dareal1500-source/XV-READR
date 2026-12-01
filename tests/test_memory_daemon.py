@@ -199,3 +199,46 @@ def test_shutdown_blocks_new_prompts():
     assert eng.shutdown() is True
     with pytest.raises(RuntimeError):
         eng.send_prompt("late")
+
+
+def test_tool_results_without_pending_call_rejected():
+    eng = make()
+    with pytest.raises(RuntimeError):
+        eng.send_tool_results([{"tool_use_id": "x", "content": "1"}])
+
+
+def test_concurrent_prompt_cannot_overwrite_tool_list():
+    gate, entered = threading.Event(), threading.Event()
+    tool_block = SimpleNamespace(type="tool_use", id="tu_1", name="lookup", input={})
+    calls = []
+
+    def create(**kw):
+        calls.append(kw)
+        if len(calls) == 1:
+            entered.set()
+            gate.wait(5)
+            return SimpleNamespace(stop_reason="tool_use", content=[tool_block])
+        return SimpleNamespace(stop_reason="end_turn", content=[text("ok")])
+
+    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    eng = make(client=client)
+    errors = []
+    t1 = threading.Thread(target=lambda: eng.send_prompt("first", tools=[{"name": "lookup"}]))
+    t1.start()
+    entered.wait(5)
+
+    def second():
+        try:
+            eng.send_prompt("second", tools=[{"name": "other"}])
+        except RuntimeError as e:
+            errors.append(e)
+
+    t2 = threading.Thread(target=second)
+    t2.start()
+    time.sleep(0.1)
+    gate.set()
+    t1.join(5)
+    t2.join(5)
+    assert errors  # second prompt is refused once the first turn is waiting on tools
+    eng.send_tool_results([{"tool_use_id": "tu_1", "content": "42"}])
+    assert calls[-1]["tools"] == [{"name": "lookup"}]
