@@ -55,6 +55,7 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             dao.seedStats(PromoReels.reels.map { PromoCampaignStatEntity(reelId = it.id) })
         }
+        viewModelScope.launch { delay(3_000); syncTier() }
         viewModelScope.launch {
             while (true) {
                 val now = nowSec()
@@ -403,7 +404,7 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
         val token = settings.value.apiToken.ifBlank { prefs.settings.first().apiToken }
         if (token.isBlank()) return@launch
         when (val r = withContext(Dispatchers.IO) { api.listRenders(token) }) {
-            is ApiResult.Ok -> { _renders.value = r.value; if (r.value.any { !it.isFinal }) startRenderPolling() }
+            is ApiResult.Ok -> { _renders.value = r.value; if (r.value.any { !it.isFinal }) startRenderPolling(); syncTier() }
             is ApiResult.Err -> _message.value = r.message
         }
     }
@@ -450,8 +451,27 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
         prefs.update { it.copy(mistaTrack = Mista1500Player(s.tier, s.mistaMuted, s.mistaTrack).next().currentTrackIndex) }
     }
 
-    fun portalUrl(): String = PortalAnnex.checkoutUrl(settings.value.portalBaseUrl, settings.value.tier,
-        customer.value?.id?.toString() ?: "guest", UUID.randomUUID().toString().take(12))
+    fun portalUrl(tier: LicenseTier = settings.value.tier): String = PortalAnnex.checkoutUrl(settings.value.portalBaseUrl, tier,
+        settings.value.apiDeviceId.ifBlank { "guest" }, UUID.randomUUID().toString().take(12))
+
+    /** Makes sure this phone has a device ID (so Stripe can upgrade the right install), then opens checkout. */
+    fun openCheckout(tier: LicenseTier, open: (String) -> Unit) = viewModelScope.launch {
+        deviceToken()
+        val s = prefs.settings.first()
+        open(PortalAnnex.checkoutUrl(s.portalBaseUrl, tier, s.apiDeviceId.ifBlank { "guest" }, UUID.randomUUID().toString().take(12)))
+    }
+
+    /** Pulls a paid tier from the server after a Stripe purchase. */
+    fun syncTier() = viewModelScope.launch {
+        val token = settings.value.apiToken.ifBlank { prefs.settings.first().apiToken }
+        if (token.isBlank()) return@launch
+        val r = withContext(Dispatchers.IO) { api.me(token) } as? ApiResult.Ok ?: return@launch
+        val tier = runCatching { LicenseTier.valueOf(r.value) }.getOrNull() ?: return@launch
+        if (tier.isPaid && tier != settings.value.tier) {
+            prefs.update { it.copy(tier = tier) }
+            _message.value = "License active: ${tier.displayName}."
+        }
+    }
 
     companion object {
         fun nowMs() = System.currentTimeMillis()

@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,8 @@ fun GameplanScreen(vm: XvViewModel) {
     var platforms by remember { mutableStateOf(Platform.values().toSet()) }
 
     Text("XV Gameplan & Merch", color = Xv.GoldLight, fontSize = 22.sp, modifier = Modifier.padding(top = 8.dp))
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.example.R.drawable.logo_team_xv), contentDescription = "Team XV",
+        modifier = Modifier.fillMaxWidth().height(150.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
     GlassCard(title = "1. Locked Content Specs") {
         if (ep == null) Label("Make an episode on the Engine tab first.") else {
             ChoiceRow(episodes.take(6).map { it.title + " #" + it.id }, ep.title + " #" + ep.id, "gp_ep") { v -> epId = v.substringAfterLast("#").toLongOrNull() }
@@ -202,14 +205,13 @@ fun CheckoutScreen(vm: XvViewModel) {
             Label("Feature film: ${c.featureFilmMinutes?.let { "$it min" } ?: "—"} • Rights: ${split.creatorPercent}% creator" +
                 if (split.ownerPercent > 0) " / ${split.ownerPercent}% owner / ${split.applicationPercent}% app" else "")
             if (t.isPaid && t != s.tier) GoldButton("Upgrade on XV Portal (\$${t.priceUsd})", "checkout_${t.name.lowercase()}", Modifier.fillMaxWidth()) {
-                val url = PortalAnnex.checkoutUrl(s.portalBaseUrl, t, vm.customer.value?.id?.toString() ?: "guest", java.util.UUID.randomUUID().toString().take(12))
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                vm.openCheckout(t) { url -> ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
             }
         }
     }
     GlassCard(title = "External Web Portal Annex") {
         Label("Payments and 1:1 USD / USDC settlement happen on the XV web portal, never inside the app. Card and bank payments run through a licensed processor.")
-        Label("Packaged annex: assets/${PortalAnnex.ASSET}")
+        Label("Secure checkout by Stripe opens on launch day. After you pay, your license unlocks automatically; tap Refresh in Cloud Render if it hasn't shown yet.")
         BlueButton("Copy my portal link", "copy_portal", Modifier.fillMaxWidth()) { copy(ctx, "portal", vm.portalUrl()) }
     }
     GlassCard(title = "BYO-API Key Vault (.env)") {
@@ -261,6 +263,15 @@ fun TreasuryScreen(vm: XvViewModel) {
             BlueButton("Balance & Instant Payout", "owner_instant_payout") { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OwnerPayouts.STRIPE_BALANCE))) }
         }
         BlueButton("Lock Motherboard", "owner_lock", Modifier.fillMaxWidth()) { vm.lockOwner() }
+    }
+    GlassCard(title = "XV Brand Kit") {
+        Label("Your logos, used across the app and as the reference look for promo renders.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(com.example.R.drawable.logo_xv_motion to "XV Motion", com.example.R.drawable.logo_xv_films to "XV Films", com.example.R.drawable.logo_xv_ecosystem to "XV Ecosystem").forEach { (res, name) ->
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(res), contentDescription = name,
+                    modifier = Modifier.weight(1f).aspectRatio(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            }
+        }
     }
     GlassCard(title = "Owner API Access (Cloud Render)") {
         var key by rememberSaveable { mutableStateOf("") }

@@ -40,10 +40,11 @@ fun EngineScreen(vm: XvViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val isOwner by vm.ownerUnlocked.collectAsStateWithLifecycle()
     var mode by rememberSaveable { mutableStateOf(StudioMode.SCRIPT) }
-    Image(painterResource(R.drawable.bg_hero_studio), contentDescription = null, contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxWidth().height(90.dp).padding(top = 8.dp).clip(RoundedCornerShape(18.dp)))
+    Image(painterResource(R.drawable.hero_xv_films), contentDescription = "XV Films and Content", contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxWidth().height(170.dp).padding(top = 8.dp).clip(RoundedCornerShape(18.dp)))
     Text("XV DYNO Master Engine", color = Xv.GoldLight, fontSize = 22.sp, modifier = Modifier.padding(top = 8.dp))
     Label("${s.tier.displayName} • ${Tiers.capabilities(s.tier).exportResolution}")
+    if (!s.tier.isPaid) HouseAdBanner()
     OwnerIntroCard(vm, prominent = !s.tier.isPaid)
     MemoryCard(vm)
     if (isOwner && !s.isPublicReleaseEnabled) TierPreviewCard(vm, s.tier)
@@ -294,7 +295,7 @@ fun KenBurns() {
     Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp))) {
         Image(painterResource(R.drawable.bg_creator_promo), contentDescription = "Promo reel preview",
             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale))
-        Image(painterResource(R.drawable.ic_crowned_elephant), contentDescription = null, modifier = Modifier.size(64.dp).align(androidx.compose.ui.Alignment.Center))
+        Image(painterResource(R.drawable.crest_xv_motion), contentDescription = null, modifier = Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape).align(androidx.compose.ui.Alignment.Center))
     }
 }
 
@@ -357,5 +358,22 @@ fun CloningStudio(vm: XvViewModel, tier: LicenseTier) {
         }
         GoldButton("Mint to Character Vault", "mint_character", Modifier.fillMaxWidth()) { vm.mintCharacter(name, archetype, emotion.toInt(), mine) }
         chars.take(8).forEach { Label("• ${it.name} (${it.archetype}) — ${it.voiceSpec}, ${it.avatarSpec}") }
+    }
+}
+
+/** Lite tier shows XV's own promos, clearly labeled as ads. Paid tiers never see them. */
+@Composable
+fun HouseAdBanner() {
+    var i by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(8_000); i = (i + 1) % PromoReels.reels.size } }
+    val reel = PromoReels.reels[i]
+    GlassCard(modifier = Modifier.testTag("house_ad")) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Badge("AD • XV PROMO")
+            Spacer(Modifier.width(8.dp))
+            Text(reel.title, color = Xv.GoldLight, fontSize = 16.sp)
+        }
+        Label(reel.voiceover)
+        Label("Upgrade to Creator Supreme to remove ads and the watermark.", Xv.GoldLight)
     }
 }

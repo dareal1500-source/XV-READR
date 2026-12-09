@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -117,8 +118,8 @@ fun XvTopBar(isPublic: Boolean, onGoPublic: () -> Unit, onLock: () -> Unit, isOw
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Xv.RoyalBlue),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.ic_crowned_elephant), contentDescription = "XV Cinematiq crest",
-                    modifier = Modifier.size(48.dp).testTag("crest").pointerInput(Unit) { detectTapGestures(onLongPress = { onCrestLongPress() }) })
+                Image(painterResource(R.drawable.crest_xv_motion), contentDescription = "XV Cinematiq crest",
+                    modifier = Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).testTag("crest").pointerInput(Unit) { detectTapGestures(onLongPress = { onCrestLongPress() }) })
                 Column {
                     Text("XV Cinematiq", color = Xv.GoldLight, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     Text("Powered by XV DYNO", fontSize = 11.sp, color = androidx.compose.ui.graphics.Color.White, maxLines = 1)
@@ -177,7 +178,7 @@ fun StatusPill(vm: XvViewModel, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.End,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.ic_crowned_elephant), contentDescription = "Crowned elephant badge", modifier = Modifier.size(28.dp))
+            Image(painterResource(R.drawable.crest_xv_motion), contentDescription = "Crowned elephant badge", modifier = Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape))
             Spacer(Modifier.width(6.dp))
             Badge(s.tier.badge)
             Spacer(Modifier.width(6.dp))
@@ -211,7 +212,7 @@ fun RegistrationGate(vm: XvViewModel) {
         Modifier.fillMaxSize().background(Xv.BlueGradient).verticalScroll(rememberScrollState()).systemBarsPadding().padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(painterResource(R.drawable.ic_crowned_elephant), contentDescription = "XV Cinematiq crest", modifier = Modifier.size(96.dp))
+        Image(painterResource(R.drawable.logo_xv_ecosystem), contentDescription = "XV Ecosystem logo", modifier = Modifier.size(180.dp).clip(RoundedCornerShape(24.dp)))
         Text("XV Cinematiq", color = Xv.GoldLight, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("Create your studio account (18+)", color = androidx.compose.ui.graphics.Color.White)
         GlassCard(title = "Customer Registration") {

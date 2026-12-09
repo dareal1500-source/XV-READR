@@ -182,6 +182,12 @@ export default {
     if (method === "POST" && pathname === "/v1/devices") return registerDevice(request, env);
     if (method === "POST" && pathname === "/v1/admin/tier") return setTier(request, env);
 
+    if (method === "GET" && pathname === "/v1/me") {
+      const device = await authDevice(request, env);
+      if (!device) return err("Sign in again (device token missing or invalid).", 401);
+      return json({ device_id: device.id, tier: device.tier, limits: TIERS[device.tier] ?? TIERS.LITE_FREE });
+    }
+
     if (pathname === "/v1/renders" || pathname.startsWith("/v1/renders/")) {
       const device = await authDevice(request, env);
       if (!device) return err("Sign in again (device token missing or invalid).", 401);

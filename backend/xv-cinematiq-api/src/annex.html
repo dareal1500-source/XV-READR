@@ -35,11 +35,18 @@
   const names = { CREATOR_SUPREME_500: "Creator Supreme ($500 perpetual)", ENTERPRISE_2500: "Enterprise Empire ($2,500 agency)" };
   document.getElementById("tier").textContent = names[q.get("tier")] || "XV Cinematiq License";
   document.getElementById("price").textContent = q.get("price_usd") ? "Price: $" + q.get("price_usd") + " USD" : "";
-  // The owner sets CHECKOUT_BASE to their Stripe Payment Link / Checkout URL when the portal goes live.
-  const CHECKOUT_BASE = "";
+  // Stripe Payment Links (XV Industries LLC, live). Checkout opens at launch: Dec 31, 2026, midnight US Central.
+  const LINKS = {
+    CREATOR_SUPREME_500: "https://buy.stripe.com/7sY14h2AQ7jtevr20efAc0i",
+    ENTERPRISE_2500: "https://buy.stripe.com/dRmdR3dfueLVgDz48mfAc0j",
+  };
+  const LAUNCH = Date.parse("2026-12-31T06:00:00Z");
   const pay = document.getElementById("pay");
-  if (CHECKOUT_BASE) pay.href = CHECKOUT_BASE + "?client_reference_id=" + encodeURIComponent(q.get("customer") || "") + "&" + (q.get("affid") ? "affid=" + q.get("affid") : "");
-  else { pay.textContent = "Checkout opens when XV Cinematiq goes public"; pay.removeAttribute("href"); }
+  const link = LINKS[q.get("tier")];
+  const customer = q.get("customer") || "";
+  if (!link) { pay.textContent = "Choose a license in the XV Cinematiq app"; pay.removeAttribute("href"); }
+  else if (Date.now() < LAUNCH) { pay.textContent = "Checkout opens December 31st"; pay.removeAttribute("href"); }
+  else pay.href = link + (/^dev_[a-f0-9]{24}$/.test(customer) ? "?client_reference_id=" + encodeURIComponent(customer) : "");
 </script>
 </body>
 </html>

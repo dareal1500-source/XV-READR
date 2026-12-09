@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,12 @@ fun RenderStudio(vm: XvViewModel, tier: LicenseTier) {
     LaunchedEffect(Unit) { vm.refreshRenders() }
 
     GlassCard(title = "XV DYNO Cloud Render") {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.example.R.drawable.mascot_lil_xv), contentDescription = "Lil XV",
+                modifier = Modifier.size(96.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Spacer(Modifier.width(12.dp))
+            Text("Lil XV says: type it, tap Render, post it.", color = Xv.GoldLight, fontSize = 16.sp)
+        }
         Label("Type a script and get a captioned 9:16 AI presenter video (1080p), voiced by ElevenLabs and rendered by HeyGen.")
         Label(if (isOwner) "Owner: no daily limit." else "${tier.displayName}: ${rendersPerDay(tier)} render(s) a day, up to $limit characters.", Xv.GoldLight)
         if (!open) Label("Renders open on launch day, ${ReleaseState.LAUNCH_DATE}.", Xv.GoldLight)

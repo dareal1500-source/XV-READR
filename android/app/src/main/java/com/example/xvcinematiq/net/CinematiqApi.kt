@@ -85,6 +85,10 @@ class CinematiqApi(
     fun getRender(token: String, jobId: String): ApiResult<RenderJob> =
         call(Request.Builder().url("$baseUrl/v1/renders/$jobId").header("Authorization", "Bearer $token").get().build(), ::parseJob)
 
+    /** The tier the server has on file for this device (paid tiers are set by Stripe checkout). */
+    fun me(token: String): ApiResult<String> =
+        call(Request.Builder().url("$baseUrl/v1/me").header("Authorization", "Bearer $token").get().build()) { o -> o.getString("tier") }
+
     fun listRenders(token: String): ApiResult<List<RenderJob>> =
         call(Request.Builder().url("$baseUrl/v1/renders").header("Authorization", "Bearer $token").get().build()) { o ->
             val arr: JSONArray = o.getJSONArray("renders")
