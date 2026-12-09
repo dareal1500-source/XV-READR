@@ -1,0 +1,349 @@
+package com.example.xvcinematiq
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.xvcinematiq.data.*
+import com.example.xvcinematiq.domain.*
+import com.example.xvcinematiq.net.DispatchResult
+import com.example.xvcinematiq.net.WebhookDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.UUID
+
+class XvViewModel(app: Application) : AndroidViewModel(app) {
+    private val dao = XvDatabase.get(app).dao()
+    private val prefs = Prefs(app)
+    private val dispatcher = WebhookDispatcher()
+
+    val settings: StateFlow<Settings> = prefs.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+    val customer = dao.latestCustomer().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val episodes = dao.episodes().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val characters = dao.characters().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val stats = dao.stats().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val blasts = dao.blasts().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val merch = dao.merch().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val collabs = dao.collabs().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val ledger = dao.ledger().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val analytics = dao.analytics().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val webhooks = dao.webhooks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message
+    fun clearMessage() { _message.value = null }
+
+    // ---- Memory heartbeat (app-side, 2 prompts / 20s flush + 30s restore checkpoint) ----
+    private val heartbeat = MemoryHeartbeat(nowSec())
+    private val _restoreCountdown = MutableStateFlow(MemorySyncPolicy.RESTORE_EVERY_SECONDS.toLong())
+    val restoreCountdown: StateFlow<Long> = _restoreCountdown
+    private val _checkpoints = MutableStateFlow<List<String>>(emptyList())
+    val checkpoints: StateFlow<List<String>> = _checkpoints
+    private val _consoleLog = MutableStateFlow<List<String>>(emptyList())
+    val consoleLog: StateFlow<List<String>> = _consoleLog
+
+    init {
+        viewModelScope.launch {
+            dao.seedStats(PromoReels.reels.map { PromoCampaignStatEntity(reelId = it.id) })
+        }
+        viewModelScope.launch {
+            while (true) {
+                val now = nowSec()
+                val actions = heartbeat.tick(now)
+                if (actions.isNotEmpty()) recordCheckpoint(actions, now)
+                _restoreCountdown.value = heartbeat.secondsUntilRestore(now)
+                if (now % 60 == 0L) dispatchDueWaves()
+                delay(1_000)
+            }
+        }
+    }
+
+    private suspend fun recordCheckpoint(actions: List<String>, now: Long) {
+        val label = "${Instant.ofEpochSecond(now)} ${actions.joinToString("+")}"
+        _checkpoints.value = (listOf(label) + _checkpoints.value).take(20)
+        if ("flush" in actions) {
+            sendWebhook("memory_sync", """{"policy":"${MemorySyncPolicy.NAME}","vaults":${MemorySyncPolicy.VAULTS.json()},"log":${_consoleLog.value.takeLast(4).json()}}""")
+        }
+    }
+
+    fun consolePrompt(text: String) = viewModelScope.launch {
+        if (text.isBlank()) return@launch
+        _consoleLog.value = (_consoleLog.value + "You: $text").takeLast(50)
+        val now = nowSec()
+        if (heartbeat.onPrompt(now)) recordCheckpoint(listOf("flush"), now)
+    }
+
+    fun manualWrapAndRestore() = viewModelScope.launch {
+        val now = nowSec()
+        heartbeat.onPrompt(now); heartbeat.onPrompt(now)
+        recordCheckpoint(listOf("flush", "restore"), now)
+        _message.value = "Memory checkpoint saved."
+    }
+
+    // ---- Registration ----
+    fun register(form: RegistrationForm, region: String, onErrors: (Map<String, String>) -> Unit) = viewModelScope.launch {
+        when (val r = CustomerRegistration.validate(form, LocalDate.now())) {
+            is RegistrationResult.Invalid -> onErrors(r.errors)
+            is RegistrationResult.Valid -> {
+                dao.insertCustomer(
+                    CustomerProfileEntity(
+                        fullLegalName = form.fullLegalName.trim(), streetAddress = form.streetAddress.trim(),
+                        dateOfBirth = form.dateOfBirth.trim(), email = form.email.trim(),
+                        acceptedTermsAndPrivacy = true, allowDataSale = form.allowDataSale, createdAt = nowMs(),
+                    ),
+                )
+                logAnalytics("customer_registered", CustomerRegistration.analyticsPayload(form, r.age, region))
+                onErrors(emptyMap())
+            }
+        }
+    }
+
+    private suspend fun logAnalytics(event: String, payload: Map<String, String>) {
+        val json = payload.entries.joinToString(",", "{", "}") { "\"${it.key}\":\"${it.value.esc()}\"" }
+        dao.insertAnalytics(AnalyticsLogEntity(event = event, payloadJson = json, vault = CustomerRegistration.ANALYTICS_VAULT, createdAt = nowMs()))
+    }
+
+    // ---- Stealth gate ----
+    fun goPublic() = viewModelScope.launch {
+        prefs.update { it.copy(isPublicReleaseEnabled = true) }
+        _message.value = "PUBLIC LIVE: external posting and webhooks are now enabled."
+    }
+
+    fun lockPrivate() = viewModelScope.launch {
+        prefs.update { it.copy(isPublicReleaseEnabled = false) }
+        _message.value = "Back in Private Stealth Mode."
+    }
+
+    /** Owner preview: switch tiers to test the app while private. Real upgrades happen on the web portal. */
+    fun ownerPreviewTier(tier: LicenseTier) = viewModelScope.launch {
+        if (settings.value.isPublicReleaseEnabled) { _message.value = "Tier preview is only available in Private Stealth Mode."; return@launch }
+        prefs.update { it.copy(tier = tier, mistaMuted = if (tier.isPaid) it.mistaMuted else false) }
+    }
+
+    // ---- Webhooks ----
+    private suspend fun sendWebhook(kind: String, json: String): DispatchResult {
+        val s = settings.value
+        val body = """{"kind":"$kind","app":"XV Cinematiq","payload":$json}"""
+        val url = s.webhookUrl.ifBlank { "unset://no-webhook-configured" }
+        val result = if (s.isPublicReleaseEnabled && s.webhookUrl.isNotBlank()) {
+            withContext(Dispatchers.IO) { dispatcher.post(s.webhookUrl, body, true) }
+        } else DispatchResult.StagedPrivate
+        dao.insertWebhook(
+            StagedWebhookEntity(
+                url = url, body = body, createdAt = nowMs(),
+                status = when (result) { is DispatchResult.Sent -> "SENT"; is DispatchResult.Failed -> "FAILED"; else -> "STAGED_PRIVATE" },
+                responseCode = (result as? DispatchResult.Sent)?.code ?: (result as? DispatchResult.Failed)?.code,
+            ),
+        )
+        return result
+    }
+
+    fun setWebhookUrl(url: String) = viewModelScope.launch {
+        if (url.isNotBlank() && !WebhookDispatcher.isAllowedUrl(url)) { _message.value = "Webhook must start with https://"; return@launch }
+        prefs.update { it.copy(webhookUrl = url.trim()) }
+        _message.value = "Webhook saved."
+    }
+
+    fun sendTestWebhook() = viewModelScope.launch {
+        val r = sendWebhook("test", """{"hello":"XV DYNO"}""")
+        _message.value = when (r) {
+            DispatchResult.StagedPrivate -> "Staged (Private Stealth Mode or no webhook set). Nothing was sent."
+            is DispatchResult.Sent -> "Sent (HTTP ${r.code})."
+            is DispatchResult.Failed -> "Failed: ${r.reason}"
+        }
+    }
+
+    fun flushStagedWebhooks() = viewModelScope.launch {
+        val s = settings.value
+        if (!s.isPublicReleaseEnabled || s.webhookUrl.isBlank()) { _message.value = "Go public and set a webhook first."; return@launch }
+        var sent = 0
+        for (w in dao.stagedWebhooks()) {
+            val r = withContext(Dispatchers.IO) { dispatcher.post(s.webhookUrl, w.body, true) }
+            dao.updateWebhook(w.copy(url = s.webhookUrl, status = if (r is DispatchResult.Sent) "SENT" else "FAILED", responseCode = (r as? DispatchResult.Sent)?.code))
+            if (r is DispatchResult.Sent) sent++
+        }
+        _message.value = "Sent $sent staged webhook(s)."
+    }
+
+    // ---- Engine: episodes, clips, cloning ----
+    fun createEpisode(title: String, logline: String, format: ScriptFormat, landscape: String?, camera: String, inputs: DominanceInputs) =
+        viewModelScope.launch {
+            val tier = settings.value.tier
+            if (format !in Studio.allowedFormats(tier)) { _message.value = "${format.label} needs Creator Supreme or higher."; return@launch }
+            val script = Studio.compileFountain(title.ifBlank { "Untitled" }, logline, format, tier, landscape)
+            val now = nowMs()
+            val id = dao.insertEpisode(
+                EpisodeEntity(title = title.ifBlank { "Untitled" }, logline = logline, format = format.name, landscape = landscape,
+                    cameraMove = camera, script = script, dominanceScore = DominanceOptimizer.score(inputs),
+                    stampId = null, stampJson = null, createdAt = now),
+            )
+            val (stampId, stampJson) = RightsStamp.stamp(id.toString(), title, tier, customer.value?.email ?: "unregistered", Instant.ofEpochMilli(now).toString())
+            dao.updateEpisode(episodes.value.firstOrNull { it.id == id }?.copy(stampId = stampId, stampJson = stampJson)
+                ?: EpisodeEntity(id, title, logline, format.name, landscape, camera, script, DominanceOptimizer.score(inputs), stampId, stampJson, now))
+            sendWebhook("episode_created", """{"episode_id":$id,"title":"${title.esc()}","format":"${format.name}","stamp":"$stampId"}""")
+            _message.value = "Episode saved with rights stamp $stampId."
+        }
+
+    fun settleClips(episode: EpisodeEntity, clips: List<MinedClip>, grossPerClip: Cents) = viewModelScope.launch {
+        val tier = settings.value.tier
+        clips.forEach { c ->
+            val s = Royalties.settle(tier, grossPerClip)
+            dao.insertLedger(LedgerEntryEntity(kind = "CLIP", description = "${episode.title} clip ${c.index}", grossCents = grossPerClip.value,
+                creatorCents = s.creator.value, ownerCents = s.owner.value, appCents = s.application.value, createdAt = nowMs()))
+        }
+        _message.value = "Recorded ${clips.size} clip settlement(s)."
+    }
+
+    fun mintCharacter(name: String, archetype: String, emotion: Int, ownLikeness: Boolean) = viewModelScope.launch {
+        val tier = settings.value.tier
+        if (!PureGoldCloning.canMint(dao.characterCount(), tier, ownLikeness)) {
+            _message.value = if (!ownLikeness) "Confirm this is your own voice and face." else "Clone slots full for ${tier.badge}. Upgrade to add more."
+            return@launch
+        }
+        val spec = PureGoldCloning.spec(tier)
+        dao.insertCharacter(CharacterVaultEntity(name = name.ifBlank { "Character" }, archetype = archetype,
+            voiceSpec = "${spec.sampleRateHz / 1000.0}kHz • ${spec.languages} language(s)", avatarSpec = spec.avatarFidelity,
+            emotion = emotion, ownLikenessConfirmed = true, createdAt = nowMs()))
+        _message.value = "Character minted to the vault."
+    }
+
+    // ---- Promo campaign (5 reels, every 36h) ----
+    fun startCampaign() = viewModelScope.launch {
+        prefs.update { it.copy(campaignStartEpoch = nowMs()) }
+        PromoReels.reels.forEachIndexed { i, r ->
+            dao.stat(r.id)?.let { dao.updateStat(it.copy(nextWaveAt = nowMs() + PromoReels.waveOffsetsHours()[i] * 3_600_000L)) }
+        }
+        dispatchDueWaves()
+        _message.value = if (settings.value.isPublicReleaseEnabled) "Campaign started: a reel goes out every 36 hours." else "Campaign scheduled and staged (Private Stealth Mode)."
+    }
+
+    private suspend fun dispatchDueWaves() {
+        if (settings.value.campaignStartEpoch == 0L) return
+        val now = nowMs()
+        for (stat in dao.stats().first()) {
+            if (stat.nextWaveAt in 1..now && stat.wavesDispatched == 0) {
+                val reel = PromoReels.reels.first { it.id == stat.reelId }
+                val r = sendWebhook("promo_wave", """{"reel_id":${reel.id},"title":"${reel.title.esc()}","platforms":${PromoReels.PLATFORMS.map { it.name }.json()},"voiceover":"${reel.voiceover.esc()}","disclosure":"${PromoReels.AI_DISCLOSURE}"}""")
+                if (r !is DispatchResult.Failed) dao.updateStat(stat.copy(wavesDispatched = stat.wavesDispatched + 1))
+            }
+        }
+    }
+
+    fun recordReelStats(reelId: Int, views: Long, clicks: Long, conversions: Long, revenue: Cents) = viewModelScope.launch {
+        dao.stat(reelId)?.let { dao.updateStat(it.copy(views = views, clicks = clicks, conversions = conversions, revenueCents = revenue.value)) }
+    }
+
+    // ---- Gameplan, marketing, merch ----
+    fun recordCollab(episodeId: Long?, partner: String, deal: Cents, creatorAck: Boolean, partnerAck: Boolean) = viewModelScope.launch {
+        if (!settings.value.tier.isPaid) { _message.value = "Inception collab procurement is a paid-tier feature."; return@launch }
+        if (!GameplanCommission.canRecord(creatorAck, partnerAck)) { _message.value = "Both parties must acknowledge the 80/15/5 split."; return@launch }
+        dao.insertCollab(CollabDealEntity(episodeId = episodeId, partner = partner, dealCents = deal.value, creatorAcknowledged = true, partnerAcknowledged = true, createdAt = nowMs()))
+        val s = GameplanCommission.split(deal)
+        dao.insertLedger(LedgerEntryEntity(kind = "COLLAB", description = "Collab with $partner (settled off-app)", grossCents = deal.value,
+            creatorCents = s.creator.value, ownerCents = s.owner.value, appCents = s.application.value, createdAt = nowMs()))
+        sendWebhook("collab_recorded", """{"partner":"${partner.esc()}","deal_usd":"${deal.usd()}","split":"80/15/5"}""")
+        _message.value = "Collab recorded. Invoice the commission off-app."
+    }
+
+    fun recordSponsorship(brand: String, amount: Cents) = viewModelScope.launch {
+        val s = Royalties.settle(settings.value.tier, amount)
+        dao.insertLedger(LedgerEntryEntity(kind = "SPONSORSHIP", description = "Direct sponsorship: $brand", grossCents = amount.value,
+            creatorCents = s.creator.value, ownerCents = s.owner.value, appCents = s.application.value, createdAt = nowMs()))
+        _message.value = "Sponsorship recorded."
+    }
+
+    fun scheduleBlast(episodeId: Long?, platforms: List<Platform>, message: String, inHours: Int) = viewModelScope.launch {
+        val at = nowMs() + inHours * 3_600_000L
+        val r = sendWebhook("marketing_blast", """{"episode_id":${episodeId ?: "null"},"platforms":${platforms.map { it.name }.json()},"message":"${message.esc()}","scheduled_at":$at}""")
+        dao.insertBlast(MarketingBlastEntity(episodeId = episodeId, platforms = platforms.joinToString(","), message = message, scheduledAt = at,
+            status = when (r) { is DispatchResult.Sent -> "SENT"; is DispatchResult.Failed -> "FAILED"; else -> "STAGED" }))
+        _message.value = if (r is DispatchResult.Sent) "Blast sent to Make for posting." else "Blast staged."
+    }
+
+    fun scheduleGameplan(episode: EpisodeEntity, platforms: List<Platform>) = viewModelScope.launch {
+        GameplanSchedule.WAVES.forEach { (label, day) ->
+            scheduleBlast(episode.id, platforms, "$label: ${episode.title}", day * 24).join()
+        }
+        _message.value = "XV Gameplan: 4 posting waves scheduled."
+    }
+
+    fun createMerch(catchphrase: String, episodeId: Long?, retail: Cents, wholesale: Cents) = viewModelScope.launch {
+        if (retail.value <= wholesale.value) { _message.value = "Retail price must be above cost."; return@launch }
+        val slug = catchphrase.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        dao.insertMerch(MerchDesignEntity(catchphrase = catchphrase, episodeId = episodeId, retailCents = retail.value, wholesaleCents = wholesale.value,
+            shopifyUrl = "https://store.xv-cinematiq.com/products/$slug?${VendorClearinghouse.AFFILIATE_TAG}",
+            tiktokShopUrl = "https://shop.tiktok.com/view/product/$slug", status = "Idea", createdAt = nowMs()))
+        sendWebhook("merch_design", """{"catchphrase":"${catchphrase.esc()}","retail_usd":"${retail.usd()}","fulfillment":"Printify POD","inventory_held":0}""")
+        _message.value = "Merch design saved (zero inventory)."
+    }
+
+    // ---- Treasury: providers, vendor fees, owner intro ----
+    fun setProviders(aName: String, aCost: Cents, bName: String, bCost: Cents) = viewModelScope.launch {
+        if (settings.value.contractLockedEpochMonth >= 0) { _message.value = "Contract is locked until Month 36."; return@launch }
+        prefs.update { it.copy(providerAName = aName, providerACents = aCost.value, providerBName = bName, providerBCents = bCost.value) }
+    }
+
+    fun lockContract() = viewModelScope.launch {
+        val s = settings.value
+        if (s.providerACents <= 0 || s.providerBCents <= 0) { _message.value = "Enter both providers' wholesale costs first."; return@launch }
+        prefs.update { it.copy(contractLockedEpochMonth = currentEpochMonth()) }
+        _message.value = "36-month contract locked."
+    }
+
+    fun recordVendorFee(gross: Cents) = viewModelScope.launch {
+        val r = VendorClearinghouse.calculate(gross)
+        dao.insertLedger(LedgerEntryEntity(kind = "VENDOR_FEE", description = "25% vendor clearinghouse", grossCents = gross.value,
+            creatorCents = 0, ownerCents = r.xvFee.value, appCents = 0, createdAt = nowMs()))
+    }
+
+    fun recordLiteSettlement(gross: Cents, note: String) = viewModelScope.launch {
+        val s = Royalties.settle(LicenseTier.LITE_FREE, gross)
+        dao.insertLedger(LedgerEntryEntity(kind = "LITE_SETTLEMENT", description = note.ifBlank { "Lite revenue" }, grossCents = gross.value,
+            creatorCents = s.creator.value, ownerCents = s.owner.value, appCents = s.application.value, createdAt = nowMs()))
+    }
+
+    fun saveOwnerIntro(avatarId: String, voiceId: String, videoUrl: String) = viewModelScope.launch {
+        prefs.update { it.copy(ownerAvatarId = avatarId.trim(), ownerVoiceId = voiceId.trim(), ownerVideoUrl = videoUrl.trim()) }
+        _message.value = "Owner intro saved."
+    }
+
+    fun bindKey(name: String, raw: String) = viewModelScope.launch {
+        val b = runCatching { KeyVault.bind(name, raw) }.getOrElse { _message.value = it.message; return@launch }
+        prefs.update { s ->
+            val map = s.maskedKeys.split(";").filter { it.contains("=") }.associate { it.substringBefore("=") to it.substringAfter("=") }.toMutableMap()
+            map[b.name] = "${b.masked}|${b.fingerprint}"
+            s.copy(maskedKeys = map.entries.joinToString(";") { "${it.key}=${it.value}" })
+        }
+        _message.value = "${b.name} bound (only a fingerprint is kept)."
+    }
+
+    // ---- Mi$ta1500 ----
+    fun toggleMistaMute() = viewModelScope.launch {
+        val s = settings.value
+        val p = Mista1500Player(s.tier, s.mistaMuted, s.mistaTrack).toggleMute()
+        prefs.update { it.copy(mistaMuted = p.isUserMuted) }
+        if (!s.tier.isPaid) _message.value = "Mi\$ta1500 stays on in Lite. Upgrade to mute."
+    }
+
+    fun nextMistaTrack() = viewModelScope.launch {
+        val s = settings.value
+        prefs.update { it.copy(mistaTrack = Mista1500Player(s.tier, s.mistaMuted, s.mistaTrack).next().currentTrackIndex) }
+    }
+
+    fun portalUrl(): String = PortalAnnex.checkoutUrl(settings.value.portalBaseUrl, settings.value.tier,
+        customer.value?.id?.toString() ?: "guest", UUID.randomUUID().toString().take(12))
+
+    companion object {
+        fun nowMs() = System.currentTimeMillis()
+        fun nowSec() = System.currentTimeMillis() / 1000
+        fun currentEpochMonth(): Int = LocalDate.now(ZoneOffset.UTC).let { it.year * 12 + it.monthValue }
+    }
+}
+
+internal fun String.esc() = replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+internal fun List<String>.json() = joinToString(",", "[", "]") { "\"${it.esc()}\"" }

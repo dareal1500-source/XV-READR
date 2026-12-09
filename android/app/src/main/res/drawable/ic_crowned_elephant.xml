@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crowned Elephant mascot crest (XV Industries LLC) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- crown -->
+    <path android:fillColor="#F5D061"
+        android:pathData="M36,30 L42,18 L48,27 L54,14 L60,27 L66,18 L72,30 Z"/>
+    <path android:fillColor="#D4AF37" android:pathData="M36,30 L72,30 L72,35 L36,35 Z"/>
+    <path android:fillColor="#1E56D9" android:pathData="M53,31.5 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0"/>
+    <!-- head + ears -->
+    <path android:fillColor="#D4AF37"
+        android:pathData="M54,37 C40,37 31,46 31,57 C31,64 35,70 41,73 L41,84 C41,90 46,94 51,94 L51,86 C51,83 53,81 56,81 C64,81 77,72 77,57 C77,46 68,37 54,37 Z"/>
+    <path android:fillColor="#0D2B7A"
+        android:pathData="M31,50 C21,48 16,56 18,64 C20,72 28,74 33,70 C30,64 30,57 31,50 Z"/>
+    <path android:fillColor="#0D2B7A"
+        android:pathData="M77,50 C87,48 92,56 90,64 C88,72 80,74 75,70 C78,64 78,57 77,50 Z"/>
+    <!-- eyes + tusk -->
+    <path android:fillColor="#060A14" android:pathData="M46,55 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0"/>
+    <path android:fillColor="#060A14" android:pathData="M62,55 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M60,72 C66,74 70,72 72,68 C69,70 65,70 61,69 Z"/>
+</vector>
