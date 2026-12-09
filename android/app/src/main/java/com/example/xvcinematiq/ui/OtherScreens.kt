@@ -237,7 +237,31 @@ fun TreasuryScreen(vm: XvViewModel) {
     val analytics by vm.analytics.collectAsStateWithLifecycle()
     val owner = Cents(ledger.sumOf { it.ownerCents }); val app = Cents(ledger.sumOf { it.appCents }); val creator = Cents(ledger.sumOf { it.creatorCents })
 
-    Text("Treasury & Ledger", color = Xv.GoldLight, fontSize = 22.sp, modifier = Modifier.padding(top = 8.dp))
+    val isOwner by vm.ownerUnlocked.collectAsStateWithLifecycle()
+    Text(if (isOwner) "Owner Motherboard" else "Treasury & Earnings", color = Xv.GoldLight, fontSize = 22.sp, modifier = Modifier.padding(top = 8.dp))
+    if (!isOwner) {
+        GlassCard(title = "Your Earnings (USD)") {
+            Label("Creator share recorded: \$${creator.usd()}")
+            Label(if (s.tier.isPaid) "Paid license: you keep 100% commercial rights." else "Lite: revenue splits 40% you / 50% XV Industries / 10% app.")
+            Label("Payouts are made through the XV web portal.", Xv.GoldLight)
+        }
+        GlassCard(title = "Your Ledger") {
+            ledger.take(15).forEach { Label("• ${it.kind}: ${it.description} — your share \$${Cents(it.creatorCents).usd()}") }
+        }
+        GlassCard(title = "Your Characters (${chars.size})") { chars.take(10).forEach { Label("• ${it.name} — ${it.voiceSpec}, ${it.avatarSpec}") } }
+        return
+    }
+    GlassCard(title = "Owner Payouts") {
+        val balance = OwnerPayouts.ownerBalance(ledger.sumOf { it.ownerCents }, ledger.sumOf { it.appCents })
+        Text("Owed to XV Industries: \$${balance.usd()}", color = Xv.GoldLight, fontSize = 18.sp)
+        Label("Your bank routing and account numbers go in Stripe, not in this app, so they can't be read off a lost or copied phone. Stripe pays out to that account.")
+        Label(OwnerPayouts.INSTANT_PAYOUTS_NOTE)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GoldButton("Set payout bank (Stripe)", "owner_payout_settings") { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OwnerPayouts.STRIPE_PAYOUT_SETTINGS))) }
+            BlueButton("Balance & Instant Payout", "owner_instant_payout") { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OwnerPayouts.STRIPE_BALANCE))) }
+        }
+        BlueButton("Lock Motherboard", "owner_lock", Modifier.fillMaxWidth()) { vm.lockOwner() }
+    }
     GlassCard(title = "Settlement Totals (USD)") {
         Label("Owner \$${owner.usd()} • App \$${app.usd()} • Creator \$${creator.usd()}")
         Label("1:1 USD reserve (tracked here, settled on the web portal): \$${(owner + app).usd()}", Xv.GoldLight)

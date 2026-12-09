@@ -40,3 +40,8 @@ __pycache__/
 .pytest_cache/
 .venv/
 .env
+
+# Android signing (never commit)
+keystore.properties
+*.jks
+*.keystore

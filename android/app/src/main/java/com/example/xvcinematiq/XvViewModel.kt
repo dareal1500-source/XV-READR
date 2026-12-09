@@ -108,8 +108,33 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
         dao.insertAnalytics(AnalyticsLogEntity(event = event, payloadJson = json, vault = CustomerRegistration.ANALYTICS_VAULT, createdAt = nowMs()))
     }
 
+    // ---- Owner Motherboard (hidden) ----
+    private val _ownerUnlocked = MutableStateFlow(false)
+    val ownerUnlocked: StateFlow<Boolean> = _ownerUnlocked
+
+    /** First use sets the owner passcode; afterwards it must match. Returns an error message or null. */
+    fun unlockOwner(passcode: String, onResult: (String?) -> Unit) = viewModelScope.launch {
+        val s = settings.value
+        val result = withContext(Dispatchers.Default) {
+            if (s.ownerPinHash.isEmpty()) {
+                if (!OwnerAccess.isValidNew(passcode)) "Use at least ${OwnerAccess.MIN_LENGTH} digits (not all the same)."
+                else {
+                    val salt = OwnerAccess.newSalt()
+                    val hash = OwnerAccess.hash(passcode, salt)
+                    prefs.update { it.copy(ownerPinHash = hash, ownerPinSalt = salt) }
+                    null
+                }
+            } else if (OwnerAccess.verify(passcode, s.ownerPinSalt, s.ownerPinHash)) null else "Wrong passcode."
+        }
+        if (result == null) _ownerUnlocked.value = true
+        onResult(result)
+    }
+
+    fun lockOwner() { _ownerUnlocked.value = false }
+
     // ---- Stealth gate ----
     fun goPublic() = viewModelScope.launch {
+        if (!_ownerUnlocked.value) { _message.value = "Only the owner can go public."; return@launch }
         prefs.update { it.copy(isPublicReleaseEnabled = true) }
         _message.value = "PUBLIC LIVE: external posting and webhooks are now enabled."
     }
@@ -121,6 +146,7 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Owner preview: switch tiers to test the app while private. Real upgrades happen on the web portal. */
     fun ownerPreviewTier(tier: LicenseTier) = viewModelScope.launch {
+        if (!_ownerUnlocked.value) return@launch
         if (settings.value.isPublicReleaseEnabled) { _message.value = "Tier preview is only available in Private Stealth Mode."; return@launch }
         prefs.update { it.copy(tier = tier, mistaMuted = if (tier.isPaid) it.mistaMuted else false) }
     }

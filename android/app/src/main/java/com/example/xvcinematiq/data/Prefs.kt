@@ -32,6 +32,8 @@ data class Settings(
     val mistaTrack: Int = 0,
     val campaignStartEpoch: Long = 0,
     val maskedKeys: String = "",
+    val ownerPinHash: String = "",
+    val ownerPinSalt: String = "",
 )
 
 class Prefs(private val context: Context) {
@@ -52,6 +54,8 @@ class Prefs(private val context: Context) {
         val track = intPreferencesKey("mistaTrack")
         val campaignStart = longPreferencesKey("campaignStartEpoch")
         val masked = stringPreferencesKey("maskedKeys")
+        val pinHash = stringPreferencesKey("ownerPinHash")
+        val pinSalt = stringPreferencesKey("ownerPinSalt")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map(::read)
@@ -74,6 +78,8 @@ class Prefs(private val context: Context) {
             mistaTrack = p[K.track] ?: 0,
             campaignStartEpoch = p[K.campaignStart] ?: 0,
             maskedKeys = p[K.masked] ?: "",
+            ownerPinHash = p[K.pinHash] ?: "",
+            ownerPinSalt = p[K.pinSalt] ?: "",
         )
 
     suspend fun update(transform: (Settings) -> Settings) {
@@ -95,6 +101,8 @@ class Prefs(private val context: Context) {
             p[K.track] = s.mistaTrack
             p[K.campaignStart] = s.campaignStartEpoch
             p[K.masked] = s.maskedKeys
+            p[K.pinHash] = s.ownerPinHash
+            p[K.pinSalt] = s.ownerPinSalt
         }
     }
 

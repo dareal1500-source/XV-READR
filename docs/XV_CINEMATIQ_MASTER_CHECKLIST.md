@@ -1,7 +1,8 @@
 # XV Cinematiq — Master Build Checklist (XV DYNO Master Engine)
 
 **Build status (2026-12-09):** Android app built in `android/` (Kotlin, Compose, Material 3, Room, DataStore, OkHttp). Debug APK builds; lint 0 errors; 32 JVM tests pass (26 logic/network + 6 screenshot renders). Screenshots in `docs/screenshots/`.
-Still open: privacy policy + Play Data Safety form, a live payment link on the web portal, release signing, and connecting the app's webhook to Make.
+Added: hidden Owner Motherboard (long-press the crest + owner passcode) with owner payouts via Stripe; owner-only controls hidden from customers; release bundle (.aab) builds.
+Still open: host the privacy policy at a public URL, live Stripe payment link in the portal annex, upload keystore + Play Console upload, connect the app's webhook to Make, Snapchat posting (no HeyGen/Zernio API for it).
 
 Source: owner's MASTER PROMPT, 2026-12-09. Clean from-scratch Android rebuild (Google deleted the earlier version).
 Legend: `[ ]` to build · `[x]` done · ⚠ adjusted for law/policy (see notes at the end).
@@ -12,7 +13,7 @@ Owner decisions in `XV_CINEMATIQ_SPEC.md` §9 apply on top of this list.
 - [x] No broad storage permissions; Android Photo Picker for media
 - [x] No on-device crypto wallets, exchanges or token minting; all payments off-device via External Web Portal Annex (`assets/xv_portal_annex.html`) + HTTPS links
 - [x] Real Room persistence (offline), DataStore prefs, OkHttp network calls; no fake "synced" claims
-- [ ] Privacy policy + Data Safety form match what the app actually collects ⚠1
+- [x] Privacy policy (`docs/PRIVACY_POLICY.md`, in-app `assets/privacy_policy.html`) + Data Safety answers (`docs/PLAY_DATA_SAFETY.md`) ⚠1
 
 ## B. App identity, design, audio
 - [x] App name "XV Cinematiq", engine "XV DYNO Master Engine", owner "XV Industries LLC"

@@ -38,6 +38,7 @@ enum class StudioMode(val label: String) { SCRIPT("Script & Dominance"), REELS("
 @Composable
 fun EngineScreen(vm: XvViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
+    val isOwner by vm.ownerUnlocked.collectAsStateWithLifecycle()
     var mode by rememberSaveable { mutableStateOf(StudioMode.SCRIPT) }
     Image(painterResource(R.drawable.bg_hero_studio), contentDescription = null, contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxWidth().height(90.dp).padding(top = 8.dp).clip(RoundedCornerShape(18.dp)))
@@ -45,16 +46,16 @@ fun EngineScreen(vm: XvViewModel) {
     Label("${s.tier.displayName} • ${Tiers.capabilities(s.tier).exportResolution}")
     OwnerIntroCard(vm, prominent = !s.tier.isPaid)
     MemoryCard(vm)
-    if (!s.isPublicReleaseEnabled) TierPreviewCard(vm, s.tier)
+    if (isOwner && !s.isPublicReleaseEnabled) TierPreviewCard(vm, s.tier)
     FlowRow(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        StudioMode.values().forEach { m ->
+        StudioMode.values().filter { it != StudioMode.REELS || isOwner }.forEach { m ->
             FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.label, fontSize = 11.sp) },
                 modifier = Modifier.heightIn(min = 48.dp).testTag("mode_${m.name.lowercase()}"))
         }
     }
     when (mode) {
         StudioMode.SCRIPT -> ScriptStudio(vm, s.tier)
-        StudioMode.REELS -> PromoReelsSuite(vm)
+        StudioMode.REELS -> if (isOwner) PromoReelsSuite(vm) else ScriptStudio(vm, s.tier)
         StudioMode.CLIPPER -> ClipperStudio(vm, s.tier)
         StudioMode.CLONING -> CloningStudio(vm, s.tier)
     }

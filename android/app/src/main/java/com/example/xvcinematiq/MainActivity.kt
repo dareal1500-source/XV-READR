@@ -9,6 +9,8 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,12 +67,15 @@ fun XvRoot(vm: XvViewModel) {
         } else {
             var tab by rememberSaveable { mutableStateOf(Tab.ENGINE) }
             var confirmPublic by remember { mutableStateOf(false) }
+            var askOwner by remember { mutableStateOf(false) }
+            val isOwner by vm.ownerUnlocked.collectAsStateWithLifecycle()
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 700.dp
                 Scaffold(
                     containerColor = Xv.Obsidian,
                     snackbarHost = { SnackbarHost(snackbar) },
-                    topBar = { XvTopBar(settings.isPublicReleaseEnabled, onGoPublic = { confirmPublic = true }, onLock = vm::lockPrivate) },
+                    topBar = { XvTopBar(settings.isPublicReleaseEnabled, onGoPublic = { confirmPublic = true }, onLock = vm::lockPrivate,
+                        isOwner = isOwner, onCrestLongPress = { if (isOwner) vm.lockOwner() else askOwner = true }) },
                     bottomBar = { if (!wide) XvBottomBar(tab) { tab = it } },
                 ) { pad ->
                     Row(Modifier.padding(pad).fillMaxSize()) {
@@ -91,6 +96,7 @@ fun XvRoot(vm: XvViewModel) {
                     }
                 }
             }
+            if (askOwner) OwnerUnlockDialog(vm, firstTime = settings.ownerPinHash.isEmpty()) { askOwner = false }
             if (confirmPublic) {
                 AlertDialog(
                     onDismissRequest = { confirmPublic = false },
@@ -106,12 +112,13 @@ fun XvRoot(vm: XvViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun XvTopBar(isPublic: Boolean, onGoPublic: () -> Unit, onLock: () -> Unit) {
+fun XvTopBar(isPublic: Boolean, onGoPublic: () -> Unit, onLock: () -> Unit, isOwner: Boolean = true, onCrestLongPress: () -> Unit = {}) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Xv.RoyalBlue),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.ic_crowned_elephant), contentDescription = "XV Cinematiq crest", modifier = Modifier.size(36.dp))
+                Image(painterResource(R.drawable.ic_crowned_elephant), contentDescription = "XV Cinematiq crest",
+                    modifier = Modifier.size(48.dp).testTag("crest").pointerInput(Unit) { detectTapGestures(onLongPress = { onCrestLongPress() }) })
                 Column {
                     Text("XV Cinematiq", color = Xv.GoldLight, fontWeight = FontWeight.Bold)
                     Text("Powered by XV DYNO • XV Industries LLC", fontSize = 11.sp, color = androidx.compose.ui.graphics.Color.White)
@@ -122,8 +129,10 @@ fun XvTopBar(isPublic: Boolean, onGoPublic: () -> Unit, onLock: () -> Unit) {
             val state = ReleaseState(isPublic)
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 8.dp)) {
                 Text(state.badge, fontSize = 10.sp, color = if (isPublic) Xv.GoldLight else androidx.compose.ui.graphics.Color(0xFFFFB4AB))
-                if (isPublic) BlueButton("Lock Private", "lock_private", onClick = onLock)
-                else GoldButton("GO PUBLIC", "go_public", onClick = onGoPublic)
+                if (isOwner) {
+                    if (isPublic) BlueButton("Lock Private", "lock_private", onClick = onLock)
+                    else GoldButton("GO PUBLIC", "go_public", onClick = onGoPublic)
+                }
             }
         },
     )
@@ -221,10 +230,52 @@ fun RegistrationGate(vm: XvViewModel) {
                 Label("Allow XV Industries to share my email with ad partners. Leave unchecked for \"Do not sell or share my info\".")
             }
             Label("Your address and birth date are only used to verify your account and are never sold.", Xv.GoldLight)
+            var showPolicy by remember { mutableStateOf(false) }
+            BlueButton("Read Terms & Privacy Policy", "reg_policy", Modifier.fillMaxWidth()) { showPolicy = true }
+            if (showPolicy) PolicyDialog { showPolicy = false }
             Spacer(Modifier.height(10.dp))
             GoldButton("Enter the Studio", "reg_submit", Modifier.fillMaxWidth()) {
                 vm.register(RegistrationForm(name, address, dob, email, consent, allowSale), region.ifBlank { "unknown" }) { errors = it }
             }
         }
     }
+}
+
+@Composable
+fun OwnerUnlockDialog(vm: XvViewModel, firstTime: Boolean, onDone: () -> Unit) {
+    var pin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(if (firstTime) "Set Owner Passcode" else "Owner Motherboard") },
+        text = {
+            Column {
+                if (firstTime) Label("Choose a passcode (6+ digits). Only you will use it to open the owner controls.")
+                OutlinedTextField(pin, { pin = it.filter(Char::isDigit) }, label = { Text("Passcode") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                    isError = error != null, supportingText = error?.let { { Text(it) } }, modifier = Modifier.testTag("owner_pin"))
+            }
+        },
+        confirmButton = { GoldButton("Unlock", "owner_unlock") { vm.unlockOwner(pin) { e -> if (e == null) onDone() else error = e } } },
+        dismissButton = { BlueButton("Cancel", "owner_cancel", onClick = onDone) },
+    )
+}
+
+@Composable
+fun PolicyDialog(onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Privacy Policy") },
+        text = {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { ctx -> android.webkit.WebView(ctx).apply {
+                    settings.javaScriptEnabled = false
+                    loadUrl("file:///android_asset/privacy_policy.html")
+                } },
+                modifier = Modifier.fillMaxWidth().height(420.dp).testTag("policy_webview"),
+            )
+        },
+        confirmButton = { GoldButton("Close", "policy_close", onClick = onClose) },
+    )
 }
