@@ -2,7 +2,15 @@ package com.example.xvcinematiq.domain
 
 /** Private Stealth Mode: the app boots private and stages everything until the owner taps GO PUBLIC. */
 data class ReleaseState(val isPublicReleaseEnabled: Boolean = false) {
-    val badge: String get() = if (isPublicReleaseEnabled) "PUBLIC LIVE" else "PRIVATE STEALTH MODE • NOT PUBLIC"
+    val badge: String get() = if (isPublicReleaseEnabled) "PUBLIC LIVE" else "PRIVATE STEALTH MODE • LAUNCHES DEC 31, 2026"
+
+    fun daysUntilLaunch(today: java.time.LocalDate): Long =
+        java.time.temporal.ChronoUnit.DAYS.between(today, LAUNCH_DATE).coerceAtLeast(0)
+
+    companion object {
+        /** Planned public launch. Going public still needs the owner to tap GO PUBLIC and confirm. */
+        val LAUNCH_DATE: java.time.LocalDate = java.time.LocalDate.of(2026, 12, 31)
+    }
     fun goPublic(confirmed: Boolean) = if (confirmed) copy(isPublicReleaseEnabled = true) else this
     fun lockPrivate() = copy(isPublicReleaseEnabled = false)
 

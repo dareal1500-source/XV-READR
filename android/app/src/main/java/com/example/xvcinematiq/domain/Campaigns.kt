@@ -23,6 +23,7 @@ data class PromoReel(
 /** The 5 opulent XV DYNO promo reels. Presenters are AI and labeled as such; no invented earnings claims. */
 object PromoReels {
     const val CLOSING_LINE = "Let XV Cinematiq take you to the next level!"
+    const val LAUNCH_LINE = "XV Cinematiq launches December 31st."
     const val AI_DISCLOSURE = "Made with AI. Presenters are AI avatars. Results vary."
     const val WAVE_INTERVAL_HOURS = 36
     val PLATFORMS: List<Platform> = Platform.values().toList()

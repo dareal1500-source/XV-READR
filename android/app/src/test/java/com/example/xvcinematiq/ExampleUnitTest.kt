@@ -179,6 +179,9 @@ class ExampleUnitTest {
         assertFalse(s.goPublic(confirmed = false).isPublicReleaseEnabled)
         assertTrue(s.goPublic(confirmed = true).mayDispatch)
         assertFalse(s.goPublic(true).lockPrivate().isPublicReleaseEnabled)
+        assertEquals(LocalDate.of(2026, 12, 31), ReleaseState.LAUNCH_DATE)
+        assertEquals(22, s.daysUntilLaunch(LocalDate.of(2026, 12, 9)))
+        assertTrue(s.badge.contains("DEC 31"))
     }
 
     // ---- Memory heartbeat ----
