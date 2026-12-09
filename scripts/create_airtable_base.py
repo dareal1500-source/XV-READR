@@ -1,7 +1,8 @@
 """Create the XV_Cinematiq_Command_Center Airtable base from pipeline/airtable_schema.json.
 
-Usage:
-    AIRTABLE_TOKEN=<personal access token> python scripts/create_airtable_base.py <workspace_id>
+Usage (either):
+    AIRTABLE_TOKEN=<token> python scripts/create_airtable_base.py <workspace_id wsp...>   # new base
+    AIRTABLE_TOKEN=<token> python scripts/create_airtable_base.py <base_id app...>        # fill an empty base
 
 The token needs scopes schema.bases:read and schema.bases:write and access to that workspace.
 Airtable's API cannot create autoNumber, formula or lastModifiedTime fields, or set field
@@ -107,12 +108,32 @@ def create_base(workspace_id: str, schema: Dict[str, Any], post: PostFn = _post)
     return {"base_id": base_id, "table_ids": ids, "manual_steps": manual}
 
 
+def fill_base(base_id: str, schema: Dict[str, Any], post: PostFn = _post) -> Dict[str, Any]:
+    """Adds the 4 tables to an existing (empty) base the user created in the Airtable UI."""
+    tables, links, manual = build_plan(schema)
+    ids = {}
+    for t in tables:
+        ids[t["name"]] = post(f"{API}/bases/{base_id}/tables", t)["id"]
+    for link in links:
+        post(f"{API}/bases/{base_id}/tables/{ids[link['table']]}/fields", {
+            "name": link["name"],
+            "type": "multipleRecordLinks",
+            "options": {"linkedTableId": ids[link["target"]]},
+        })
+    manual.append("Delete the starter table Airtable made with the base (usually 'Table 1')")
+    return {"base_id": base_id, "table_ids": ids, "manual_steps": manual}
+
+
 def main() -> None:
-    if len(sys.argv) != 2 or not sys.argv[1].startswith("wsp"):
-        sys.exit("Usage: AIRTABLE_TOKEN=... python scripts/create_airtable_base.py <workspace_id starting with wsp>")
+    arg = sys.argv[1] if len(sys.argv) == 2 else ""
     schema = json.loads(SCHEMA_PATH.read_text())
-    result = create_base(sys.argv[1], schema)
-    print(f"Created base {result['base_id']}: https://airtable.com/{result['base_id']}")
+    if arg.startswith("wsp"):
+        result = create_base(arg, schema)
+    elif arg.startswith("app"):
+        result = fill_base(arg, schema)
+    else:
+        sys.exit("Usage: AIRTABLE_TOKEN=... python scripts/create_airtable_base.py <wsp... or app...>")
+    print(f"Base ready {result['base_id']}: https://airtable.com/{result['base_id']}")
     print("Finish these in the Airtable UI:")
     for step in result["manual_steps"]:
         print(f"  - {step}")

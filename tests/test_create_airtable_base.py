@@ -39,3 +39,16 @@ def test_create_base_adds_link_after_tables():
     assert calls[0][1]["workspaceId"] == "wspTEST"
     assert calls[1][0].endswith("/bases/appX/tables/tbl2/fields")
     assert calls[1][1]["options"]["linkedTableId"] == "tbl0"
+
+
+def test_fill_existing_base():
+    calls = []
+
+    def fake_post(url, body):
+        calls.append((url, body))
+        return {"id": f"tbl{len(calls)}"}
+
+    out = cab.fill_base("appEXIST", SCHEMA, post=fake_post)
+    assert [c[0] for c in calls[:4]] == ["https://api.airtable.com/v0/meta/bases/appEXIST/tables"] * 4
+    assert calls[4][1]["options"]["linkedTableId"] == out["table_ids"]["Episodes_Master"]
+    assert "Table 1" in out["manual_steps"][-1]
