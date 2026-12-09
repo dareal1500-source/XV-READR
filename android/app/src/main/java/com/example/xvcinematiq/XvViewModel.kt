@@ -9,6 +9,8 @@ import com.example.xvcinematiq.net.ApiResult
 import com.example.xvcinematiq.net.CinematiqApi
 import com.example.xvcinematiq.net.DispatchResult
 import com.example.xvcinematiq.net.RenderJob
+import com.example.xvcinematiq.net.SponsoredAd
+import com.example.xvcinematiq.net.AdReview
 import com.example.xvcinematiq.net.WebhookDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -427,6 +429,45 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
                     _renders.value = updated
                 }
             } finally { pollingRenders = false }
+        }
+    }
+
+    // ---- Sponsored ads (Lite only, always labeled) ----
+    private val _sponsoredAd = MutableStateFlow<SponsoredAd?>(null)
+    val sponsoredAd: StateFlow<SponsoredAd?> = _sponsoredAd
+
+    /** Fetches the next sponsored ad for Lite users; paid tiers never see ads. */
+    fun loadSponsoredAd() = viewModelScope.launch {
+        if (settings.value.tier.isPaid) { _sponsoredAd.value = null; return@launch }
+        val token = settings.value.apiToken.ifBlank { prefs.settings.first().apiToken }
+        if (token.isBlank()) { deviceToken(); return@launch }
+        (withContext(Dispatchers.IO) { api.nextAd(token) } as? ApiResult.Ok)?.let { _sponsoredAd.value = it.value }
+    }
+
+    fun clickSponsoredAd(ad: SponsoredAd, open: (String) -> Unit) = viewModelScope.launch {
+        val token = settings.value.apiToken
+        val url = (withContext(Dispatchers.IO) { api.clickAd(token, ad.adId) } as? ApiResult.Ok)?.value ?: ad.url
+        if (url.startsWith("https://")) open(url)
+    }
+
+    private val _adQueue = MutableStateFlow<List<AdReview>>(emptyList())
+    val adQueue: StateFlow<List<AdReview>> = _adQueue
+
+    fun refreshAdQueue() = viewModelScope.launch {
+        val key = settings.value.ownerApiKey
+        if (!_ownerUnlocked.value || key.isBlank()) return@launch
+        when (val r = withContext(Dispatchers.IO) { api.adsForReview(key) }) {
+            is ApiResult.Ok -> _adQueue.value = r.value
+            is ApiResult.Err -> _message.value = r.message
+        }
+    }
+
+    fun reviewAd(ad: AdReview, approve: Boolean) = viewModelScope.launch {
+        val key = settings.value.ownerApiKey
+        if (!_ownerUnlocked.value || key.isBlank()) return@launch
+        when (val r = withContext(Dispatchers.IO) { api.reviewAd(key, ad.adId, approve, if (approve) "" else "Not approved. You'll be refunded.") }) {
+            is ApiResult.Ok -> { _message.value = if (approve) "Ad is live: ${ad.headline}" else "Ad rejected. Refund it in Stripe."; refreshAdQueue() }
+            is ApiResult.Err -> _message.value = r.message
         }
     }
 

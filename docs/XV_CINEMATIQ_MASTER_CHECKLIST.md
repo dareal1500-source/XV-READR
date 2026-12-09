@@ -109,10 +109,16 @@ Owner decisions in `XV_CINEMATIQ_SPEC.md` §9 apply on top of this list.
 - [x] Public privacy policy URL for the Play listing: https://xv-cinematiq-api.xvindustries.workers.dev/privacy (now discloses cloud renders)
 - [x] Portal annex default moved to https://xv-cinematiq-api.xvindustries.workers.dev/annex (the old store.xv-cinematiq.com domain isn't owned)
 - [x] Tests: 7 backend (Node) + 44 Android JVM/Robolectric; release `.aab` builds (unsigned until the owner's upload key exists)
-- [ ] Owner: Stripe Payment Links for $500 / $2,500 → paste into the annex, then wire a Stripe webhook to `/v1/admin/tier`
+- [x] Stripe Payment Links for $500 / $2,500 live; Stripe checkout webhook (Make 7378881) upgrades the device tier
 - [ ] Owner: Google Play developer account ($25), upload key, Data Safety form, upload the signed `.aab`
 
-## Notes (⚠)
+## N. Sponsored ads + promo clips
+- [x] Advertiser page https://xv-cinematiq-api.xvindustries.workers.dev/advertise: $49 / 10k, $199 / 50k, $799 / 250k impressions via Stripe; private stats link per ad
+- [x] Paid ads wait for owner approval in the Owner Motherboard; shown only to Lite users, always labeled Sponsored; impressions and clicks counted per device ID
+- [x] Lite falls back to labeled XV house promos; paid tiers see no ads
+- [x] 5 promo videos cut into 10 branded clip variations (crest watermark, hook line, XV Films end card), hosted on the xv-media Worker, queued C01–C10 in the posting queue
+- [x] Every-12-hours clip batch scheduled task (trends → 25 original scripts as Draft, learnings, vendor email check, app requests)
+
 1. Personal data: per owner decision, consent-based with privacy policy, Terms and a Do-not-sell opt-out; Play's Data Safety form must list name, address, DOB, email. Address and DOB are not resold.
 2. Mi$ta1500 plays only when audible (per decision). Muting on paid tiers really pauses it. Unheard background streams would count as artificial streaming under Spotify's terms.
 3. The app runs its own 30s heartbeat. Claude itself can't run a timer between chats; in Claude sessions, memory is loaded before every reply and saved after every step (owner rule).

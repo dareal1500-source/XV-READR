@@ -264,6 +264,27 @@ fun TreasuryScreen(vm: XvViewModel) {
         }
         BlueButton("Lock Motherboard", "owner_lock", Modifier.fillMaxWidth()) { vm.lockOwner() }
     }
+    GlassCard(title = "Sponsored Ads") {
+        val queue by vm.adQueue.collectAsStateWithLifecycle()
+        LaunchedEffect(s.ownerApiKey) { vm.refreshAdQueue() }
+        Label("Businesses buy ad space at the advertiser page and pay through Stripe. Paid ads wait here for your OK, then show to free users labeled Sponsored.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BlueButton("Advertiser page", "ads_page") { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.example.xvcinematiq.net.CinematiqApi.ADVERTISE_URL))) }
+            BlueButton("Refresh", "ads_refresh") { vm.refreshAdQueue() }
+        }
+        if (s.ownerApiKey.isBlank()) Label("Add your Owner API key below to review ads.", Xv.GoldLight)
+        else if (queue.isEmpty()) Label("No paid ads waiting for review.")
+        queue.forEach { ad ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text("${ad.advertiser} • ${ad.pkg}", color = Xv.GoldLight, fontSize = 15.sp)
+                Label(ad.headline); Label(ad.body); Label(ad.url); Label("Contact: ${ad.email}")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GoldButton("Approve", "ad_approve_${ad.adId}") { vm.reviewAd(ad, true) }
+                    BlueButton("Reject", "ad_reject_${ad.adId}") { vm.reviewAd(ad, false) }
+                }
+            }
+        }
+    }
     GlassCard(title = "XV Brand Kit") {
         Label("Your logos, used across the app and as the reference look for promo renders.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

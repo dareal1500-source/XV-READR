@@ -44,7 +44,7 @@ fun EngineScreen(vm: XvViewModel) {
         modifier = Modifier.fillMaxWidth().height(170.dp).padding(top = 8.dp).clip(RoundedCornerShape(18.dp)))
     Text("XV DYNO Master Engine", color = Xv.GoldLight, fontSize = 22.sp, modifier = Modifier.padding(top = 8.dp))
     Label("${s.tier.displayName} • ${Tiers.capabilities(s.tier).exportResolution}")
-    if (!s.tier.isPaid) HouseAdBanner()
+    if (!s.tier.isPaid) AdBanner(vm)
     OwnerIntroCard(vm, prominent = !s.tier.isPaid)
     MemoryCard(vm)
     if (isOwner && !s.isPublicReleaseEnabled) TierPreviewCard(vm, s.tier)
@@ -361,19 +361,38 @@ fun CloningStudio(vm: XvViewModel, tier: LicenseTier) {
     }
 }
 
-/** Lite tier shows XV's own promos, clearly labeled as ads. Paid tiers never see them. */
+/**
+ * Lite tier ad slot: a paid advertiser's ad when one is running, otherwise XV's own promo.
+ * Both are clearly labeled. Paid tiers never see this.
+ */
 @Composable
-fun HouseAdBanner() {
+fun AdBanner(vm: XvViewModel) {
+    val ctx = LocalContext.current
+    val sponsored by vm.sponsoredAd.collectAsStateWithLifecycle()
     var i by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(8_000); i = (i + 1) % PromoReels.reels.size } }
-    val reel = PromoReels.reels[i]
-    GlassCard(modifier = Modifier.testTag("house_ad")) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Badge("AD • XV PROMO")
-            Spacer(Modifier.width(8.dp))
-            Text(reel.title, color = Xv.GoldLight, fontSize = 16.sp)
+    LaunchedEffect(Unit) {
+        while (true) { vm.loadSponsoredAd(); kotlinx.coroutines.delay(30_000); i = (i + 1) % PromoReels.reels.size }
+    }
+    val ad = sponsored
+    GlassCard(modifier = Modifier.testTag("ad_slot")) {
+        if (ad != null) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Badge("SPONSORED")
+                Spacer(Modifier.width(8.dp))
+                Text(ad.advertiser, color = Xv.GoldLight, fontSize = 14.sp)
+            }
+            Text(ad.headline, color = Xv.GoldLight, fontSize = 17.sp)
+            Label(ad.body)
+            BlueButton("Visit ${ad.advertiser}", "ad_visit") { vm.clickSponsoredAd(ad) { url -> ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+        } else {
+            val reel = PromoReels.reels[i]
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Badge("AD • XV PROMO")
+                Spacer(Modifier.width(8.dp))
+                Text(reel.title, color = Xv.GoldLight, fontSize = 16.sp)
+            }
+            Label(reel.voiceover)
         }
-        Label(reel.voiceover)
         Label("Upgrade to Creator Supreme to remove ads and the watermark.", Xv.GoldLight)
     }
 }

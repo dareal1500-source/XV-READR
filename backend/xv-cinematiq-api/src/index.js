@@ -3,6 +3,8 @@
 // and this Worker enforces launch gating, tier quotas, stock-only voices/avatars and a daily cap.
 import privacyHtml from "./privacy.html";
 import annexHtml from "./annex.html";
+import advertiseHtml from "./advertise.html";
+import { AD_PACKAGES, validateAd, checkoutUrl, paymentMatches, pickAd, publicAd, statsView } from "./ads.js";
 import {
   TIERS, STOCK_VOICES, STOCK_AVATARS, isLaunched, utcDay, validateRender, mapStatus, isFinal, isTier,
 } from "./logic.js";
@@ -157,11 +159,84 @@ async function setTier(request, env) {
   return json({ device_id: body.device_id, tier: body.tier });
 }
 
+// ---- Sponsored ads ----
+async function createAd(request, env) {
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const ipHash = await sha256Hex(`ad|${ip}|${utcDay()}`);
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM ads WHERE ip_hash = ?").bind(ipHash).first();
+  if ((recent?.n ?? 0) >= 5) return err("Too many ad orders from this network today. Try tomorrow.", 429);
+  const v = validateAd(await readJson(request));
+  if (!v.ok) return err(v.error, 400);
+  const id = `ad_${randomHex(12)}`;
+  const viewKey = randomHex(16);
+  const pkg = AD_PACKAGES[v.ad.package];
+  await env.DB.prepare(
+    "INSERT INTO ads (id, advertiser, email, headline, body, url, package, impressions_bought, status, view_key_hash, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', ?, ?, ?)",
+  ).bind(id, v.ad.advertiser, v.ad.email, v.ad.headline, v.ad.body, v.ad.url, v.ad.package, pkg.impressions, await sha256Hex(viewKey), ipHash, Date.now()).run();
+  return json({ ad_id: id, view_key: viewKey, checkout_url: checkoutUrl(v.ad.package, id, v.ad.email), stats_url: `/advertise?ad=${id}&k=${viewKey}` }, 201);
+}
+
+async function adPaid(request, env) {
+  if (!isOwner(request, env)) return err("Owner only.", 403);
+  const b = await readJson(request);
+  if (!b || !/^ad_[a-f0-9]{24}$/.test(b.ad_id ?? "")) return err("Send ad_id.", 400);
+  const ad = await env.DB.prepare("SELECT * FROM ads WHERE id = ?").bind(b.ad_id).first();
+  if (!ad) return err("Ad not found.", 404);
+  if (ad.status !== "pending_payment") return json({ ad_id: ad.id, status: ad.status, note: "already processed" });
+  const status = paymentMatches(ad.package, b.payment_link, b.amount_total) ? "pending_review" : "payment_mismatch";
+  await env.DB.prepare("UPDATE ads SET status = ?, paid_at = ? WHERE id = ?").bind(status, Date.now(), ad.id).run();
+  return json({ ad_id: ad.id, status });
+}
+
+async function listAdsAdmin(request, env, url) {
+  if (!isOwner(request, env)) return err("Owner only.", 403);
+  const status = url.searchParams.get("status");
+  const q = status
+    ? env.DB.prepare("SELECT * FROM ads WHERE status = ? ORDER BY created_at DESC LIMIT 100").bind(status)
+    : env.DB.prepare("SELECT * FROM ads WHERE status != 'pending_payment' ORDER BY created_at DESC LIMIT 100");
+  const { results } = await q.all();
+  return json({ ads: results.map((a) => ({ ...statsView(a), email: a.email, body: a.body, url: a.url })) });
+}
+
+async function reviewAd(request, env) {
+  if (!isOwner(request, env)) return err("Owner only.", 403);
+  const b = await readJson(request);
+  if (!b || !/^ad_[a-f0-9]{24}$/.test(b.ad_id ?? "") || typeof b.approve !== "boolean") return err("Send ad_id and approve.", 400);
+  const note = String(b.note ?? "").slice(0, 200);
+  const r = await env.DB.prepare("UPDATE ads SET status = ?, review_note = ? WHERE id = ? AND status IN ('pending_review', 'active', 'paused')")
+    .bind(b.approve ? "active" : "rejected", note || null, b.ad_id).run();
+  if (!r.meta?.changes) return err("Ad not found or not paid yet.", 404);
+  return json({ ad_id: b.ad_id, status: b.approve ? "active" : "rejected" });
+}
+
+async function nextAd(env, device) {
+  if (device.tier !== "LITE_FREE") return json({ ad: null });
+  const { results } = await env.DB.prepare("SELECT * FROM ads WHERE status = 'active' AND impressions_served < impressions_bought LIMIT 50").all();
+  const a = pickAd(results, crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
+  if (!a) return json({ ad: null });
+  await env.DB.prepare("UPDATE ads SET impressions_served = impressions_served + 1, status = CASE WHEN impressions_served + 1 >= impressions_bought THEN 'completed' ELSE status END WHERE id = ?").bind(a.id).run();
+  return json({ ad: publicAd(a) });
+}
+
+async function clickAd(env, adId) {
+  const a = await env.DB.prepare("SELECT id, url FROM ads WHERE id = ?").bind(adId).first();
+  if (!a) return err("Not found.", 404);
+  await env.DB.prepare("UPDATE ads SET clicks = clicks + 1 WHERE id = ?").bind(adId).run();
+  return json({ url: a.url });
+}
+
+async function adStats(request, env, adId) {
+  const k = request.headers.get("x-ad-key") ?? "";
+  const a = await env.DB.prepare("SELECT * FROM ads WHERE id = ?").bind(adId).first();
+  if (!a || !/^[a-f0-9]{32}$/.test(k) || !safeEqual(await sha256Hex(k), a.view_key_hash)) return err("Not found.", 404);
+  return json(statsView(a));
+}
+
 function landing(env) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XV Cinematiq</title>
 <style>body{font-family:system-ui;background:#060A14;color:#eef;padding:24px;max-width:720px;margin:auto}h1{color:#F5D061}a{color:#F5D061}</style></head>
 <body><h1>XV Cinematiq</h1><p>AI video studio by XV Industries LLC, powered by the XV DYNO Master Engine.</p>
-<p>Launches ${env.LAUNCH_DATE}.</p><p><a href="/privacy">Privacy Policy</a></p></body></html>`;
+<p>Launches ${env.LAUNCH_DATE}.</p><p><a href="/advertise">Advertise in XV Cinematiq</a> · <a href="/privacy">Privacy Policy</a></p></body></html>`;
 }
 
 export default {
@@ -181,6 +256,21 @@ export default {
     }
     if (method === "POST" && pathname === "/v1/devices") return registerDevice(request, env);
     if (method === "POST" && pathname === "/v1/admin/tier") return setTier(request, env);
+
+    if (method === "GET" && (pathname === "/advertise" || pathname === "/advertise/thanks")) return new Response(advertiseHtml, { headers: HTML_HEADERS });
+    if (method === "GET" && pathname === "/v1/ads/packages") return json({ packages: Object.fromEntries(Object.entries(AD_PACKAGES).map(([k, p]) => [k, { impressions: p.impressions, price_usd: p.cents / 100 }])) });
+    if (method === "POST" && pathname === "/v1/ads") return createAd(request, env);
+    if (method === "POST" && pathname === "/v1/admin/ads/paid") return adPaid(request, env);
+    if (method === "POST" && pathname === "/v1/admin/ads/review") return reviewAd(request, env);
+    if (method === "GET" && pathname === "/v1/admin/ads") return listAdsAdmin(request, env, url);
+    const statsM = pathname.match(/^\/v1\/ads\/(ad_[a-f0-9]{24})\/stats$/);
+    if (method === "GET" && statsM) return adStats(request, env, statsM[1]);
+    if (pathname === "/v1/ads/next" || /^\/v1\/ads\/ad_[a-f0-9]{24}\/click$/.test(pathname)) {
+      const device = await authDevice(request, env);
+      if (!device) return err("Sign in again (device token missing or invalid).", 401);
+      if (method === "GET" && pathname === "/v1/ads/next") return nextAd(env, device);
+      if (method === "POST") return clickAd(env, pathname.split("/")[3]);
+    }
 
     if (method === "GET" && pathname === "/v1/me") {
       const device = await authDevice(request, env);

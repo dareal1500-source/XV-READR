@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advertise in XV Cinematiq</title>
+<style>
+  :root { --gold:#D4AF37; --gold2:#F5D061; --ink:#060A14; --panel:#0D1B44; --text:#EEF2FF; --muted:#B9C3E6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--text); background:linear-gradient(160deg,#1E56D9,#0D2B7A 35%,#060A14 75%); min-height:100vh; }
+  main { max-width:760px; margin:0 auto; padding:28px max(16px,5vw); }
+  h1 { color:var(--gold2); font-size:clamp(30px,5vw,44px); line-height:1.1; margin:0 0 6px; }
+  h2 { color:var(--gold2); margin:0 0 8px; font-size:22px; }
+  .card { background:rgba(13,27,68,.85); border:1px solid var(--gold); border-radius:16px; padding:18px; margin:16px 0; }
+  .pk { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+  .pk label { border:1px solid #D4AF3780; border-radius:12px; padding:12px; cursor:pointer; display:block; }
+  .pk input { margin-right:6px; }
+  .pk b { color:var(--gold2); font-size:20px; display:block; }
+  .field { display:grid; gap:4px; margin:10px 0; }
+  input[type=text], input[type=email], input[type=url], textarea { font:16px system-ui; padding:10px; border-radius:10px; border:1px solid #D4AF3780; background:#060A14; color:var(--text); width:100%; }
+  textarea { min-height:70px; }
+  .btn { display:inline-block; background:var(--gold); color:var(--ink); font-weight:700; border:0; border-radius:12px; padding:14px 18px; font-size:16px; cursor:pointer; text-decoration:none; }
+  .muted { color:var(--muted); font-size:14px; }
+  .preview { border:1px solid #D4AF3780; border-radius:14px; padding:12px; background:#0D2B7A; }
+  .tag { display:inline-block; background:var(--gold); color:var(--ink); font-weight:700; font-size:12px; border-radius:999px; padding:2px 8px; }
+  .err { color:#FFB4AB; }
+  .stat { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+  .stat div { background:#060A14; border-radius:12px; padding:10px; }
+  .stat b { display:block; color:var(--gold2); font-size:24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Advertise in XV Cinematiq</h1>
+  <p>Put your business in front of creators using the free XV Cinematiq app. Your ad shows on the free tier, clearly labeled <b>Sponsored</b>. Ads start running when the app launches on December 31, 2026.</p>
+
+  <section class="card" id="thanks" hidden>
+    <h2>Payment received</h2>
+    <p>Thank you. We review every ad within 24 hours, then it goes live. Use the stats link you saved to check impressions and clicks.</p>
+  </section>
+
+  <section class="card" id="stats" hidden>
+    <h2>Your ad</h2>
+    <p id="s-head"></p>
+    <div class="stat"><div><b id="s-status">-</b>Status</div><div><b id="s-imp">0</b>Impressions</div><div><b id="s-clicks">0</b>Clicks</div><div><b id="s-ctr">0%</b>Click rate</div></div>
+    <p class="muted" id="s-note"></p>
+  </section>
+
+  <form class="card" id="order">
+    <h2>1. Pick a package</h2>
+    <div class="pk">
+      <label><input type="radio" name="package" value="STARTER" checked><b>$49</b>10,000 impressions</label>
+      <label><input type="radio" name="package" value="PRO"><b>$199</b>50,000 impressions</label>
+      <label><input type="radio" name="package" value="MAX"><b>$799</b>250,000 impressions</label>
+    </div>
+    <h2 style="margin-top:18px">2. Your ad</h2>
+    <div class="field"><label for="advertiser">Business name</label><input type="text" id="advertiser" maxlength="60" required></div>
+    <div class="field"><label for="email">Email (for your receipt and review result)</label><input type="email" id="email" maxlength="254" required></div>
+    <div class="field"><label for="headline">Headline (up to 60 characters)</label><input type="text" id="headline" maxlength="60" required></div>
+    <div class="field"><label for="body">Ad text (up to 140 characters)</label><textarea id="body" maxlength="140" required></textarea></div>
+    <div class="field"><label for="url">Link (https://)</label><input type="url" id="url" maxlength="300" placeholder="https://" required></div>
+    <p class="muted">Preview</p>
+    <div class="preview"><span class="tag">Sponsored</span> <b id="p-adv">Your business</b><div id="p-head" style="color:#F5D061;font-weight:700">Your headline</div><div id="p-body">Your ad text appears here.</div></div>
+    <p class="muted">Every ad is reviewed before it runs. We don't accept ads for gambling, adult content, weapons, drugs, get-rich-quick or misleading offers. Rejected ads are refunded.</p>
+    <p class="err" id="err"></p>
+    <button class="btn" type="submit" id="go">Continue to secure payment</button>
+    <p class="muted">Payment by card through Stripe. XV Industries LLC.</p>
+  </form>
+
+  <section class="card" id="saved" hidden>
+    <h2>Save your stats link</h2>
+    <p>Bookmark this link. It's the only way to see your ad's results:</p>
+    <p><a id="statslink" style="color:#F5D061;word-break:break-all"></a></p>
+    <a class="btn" id="pay">Pay with Stripe</a>
+  </section>
+  <p class="muted"><a href="/privacy" style="color:#F5D061">Privacy Policy</a></p>
+</main>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  if (location.pathname.endsWith("/thanks")) { $("thanks").hidden = false; }
+  const sync = () => {
+    $("p-adv").textContent = $("advertiser").value || "Your business";
+    $("p-head").textContent = $("headline").value || "Your headline";
+    $("p-body").textContent = $("body").value || "Your ad text appears here.";
+  };
+  ["advertiser", "headline", "body"].forEach((id) => $(id).addEventListener("input", sync));
+
+  const adId = q.get("ad"), key = q.get("k");
+  if (adId && key) {
+    $("order").hidden = true; $("stats").hidden = false;
+    fetch(`/v1/ads/${encodeURIComponent(adId)}/stats`, { headers: { "X-Ad-Key": key } })
+      .then((r) => r.json()).then((s) => {
+        if (s.error) { $("s-head").textContent = "We couldn't find that ad. Check your link."; return; }
+        const names = { pending_payment: "Awaiting payment", pending_review: "In review", active: "Live", completed: "Finished", rejected: "Not approved", payment_mismatch: "Payment issue", paused: "Paused" };
+        $("s-head").textContent = s.advertiser + ": " + s.headline;
+        $("s-status").textContent = names[s.status] || s.status;
+        $("s-imp").textContent = s.impressions_served.toLocaleString() + " / " + s.impressions_bought.toLocaleString();
+        $("s-clicks").textContent = s.clicks.toLocaleString();
+        $("s-ctr").textContent = s.click_rate + "%";
+        if (s.review_note) $("s-note").textContent = "Note from XV: " + s.review_note;
+      }).catch(() => { $("s-head").textContent = "Couldn't load stats. Try again."; });
+  }
+
+  $("order").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("err").textContent = ""; $("go").disabled = true;
+    const body = {
+      package: document.querySelector("input[name=package]:checked").value,
+      advertiser: $("advertiser").value, email: $("email").value, headline: $("headline").value, body: $("body").value, url: $("url").value,
+    };
+    try {
+      const r = await fetch("/v1/ads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const d = await r.json();
+      if (!r.ok) { $("err").textContent = d.error || "Something went wrong."; $("go").disabled = false; return; }
+      const stats = location.origin + d.stats_url;
+      $("statslink").textContent = stats; $("statslink").href = stats;
+      $("pay").href = d.checkout_url;
+      $("order").hidden = true; $("saved").hidden = false;
+    } catch { $("err").textContent = "No connection. Try again."; $("go").disabled = false; }
+  });
+}
+</script>
+</body>
+</html>

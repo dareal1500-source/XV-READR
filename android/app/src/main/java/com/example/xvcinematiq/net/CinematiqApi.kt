@@ -28,6 +28,15 @@ data class RenderJob(
     }
 }
 
+/** A paid advertiser's ad. Always shown with the "Sponsored" label. */
+data class SponsoredAd(val adId: String, val advertiser: String, val headline: String, val body: String, val url: String)
+
+/** An ad as the owner sees it in the review queue. */
+data class AdReview(
+    val adId: String, val advertiser: String, val email: String, val headline: String, val body: String, val url: String,
+    val pkg: String, val status: String, val impressionsServed: Long, val impressionsBought: Long, val clicks: Long,
+)
+
 data class DeviceRegistration(val deviceId: String, val token: String, val tier: String)
 
 sealed interface ApiResult<out T> {
@@ -89,6 +98,35 @@ class CinematiqApi(
     fun me(token: String): ApiResult<String> =
         call(Request.Builder().url("$baseUrl/v1/me").header("Authorization", "Bearer $token").get().build()) { o -> o.getString("tier") }
 
+    /** Next sponsored ad for a Lite device, or null when none is running. Counts one impression. */
+    fun nextAd(token: String): ApiResult<SponsoredAd?> =
+        call(Request.Builder().url("$baseUrl/v1/ads/next").header("Authorization", "Bearer $token").get().build()) { o ->
+            o.optJSONObject("ad")?.let { a ->
+                SponsoredAd(a.getString("ad_id"), a.optString("advertiser"), a.optString("headline"), a.optString("body"), a.getString("url"))
+            }?.takeIf { it.url.startsWith("https://") }
+        }
+
+    /** Records a click and returns the advertiser's link. */
+    fun clickAd(token: String, adId: String): ApiResult<String> =
+        call(Request.Builder().url("$baseUrl/v1/ads/$adId/click").header("Authorization", "Bearer $token")
+            .post("{}".toRequestBody(JSON)).build()) { o -> o.getString("url") }
+
+    /** Owner: ads waiting for review (or another status). */
+    fun adsForReview(ownerKey: String, status: String = "pending_review"): ApiResult<List<AdReview>> =
+        call(Request.Builder().url("$baseUrl/v1/admin/ads?status=$status").header("X-Owner-Key", ownerKey).get().build()) { o ->
+            val arr = o.getJSONArray("ads")
+            (0 until arr.length()).map { i ->
+                val a = arr.getJSONObject(i)
+                AdReview(a.getString("ad_id"), a.optString("advertiser"), a.optString("email"), a.optString("headline"), a.optString("body"),
+                    a.optString("url"), a.optString("package"), a.optString("status"), a.optLong("impressions_served"), a.optLong("impressions_bought"), a.optLong("clicks"))
+            }
+        }
+
+    /** Owner: approve or reject a paid ad. */
+    fun reviewAd(ownerKey: String, adId: String, approve: Boolean, note: String = ""): ApiResult<String> =
+        call(Request.Builder().url("$baseUrl/v1/admin/ads/review").header("X-Owner-Key", ownerKey)
+            .post(JSONObject().put("ad_id", adId).put("approve", approve).put("note", note).toString().toRequestBody(JSON)).build()) { o -> o.getString("status") }
+
     fun listRenders(token: String): ApiResult<List<RenderJob>> =
         call(Request.Builder().url("$baseUrl/v1/renders").header("Authorization", "Bearer $token").get().build()) { o ->
             val arr: JSONArray = o.getJSONArray("renders")
@@ -112,6 +150,7 @@ class CinematiqApi(
         const val BASE_URL = "https://xv-cinematiq-api.xvindustries.workers.dev"
         const val PRIVACY_URL = "$BASE_URL/privacy"
         const val ANNEX_URL = "$BASE_URL/annex"
+        const val ADVERTISE_URL = "$BASE_URL/advertise"
         private val JSON = "application/json; charset=utf-8".toMediaType()
 
         fun parseJob(o: JSONObject) = RenderJob(

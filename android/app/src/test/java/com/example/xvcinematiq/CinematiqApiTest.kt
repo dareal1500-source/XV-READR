@@ -88,4 +88,26 @@ class CinematiqApiTest {
         assertTrue(ReleaseState.isLaunched(Instant.parse("2026-12-31T06:00:00Z")))
         assertTrue(CinematiqApi.PRIVACY_URL.startsWith("https://"))
     }
+
+    @Test fun sponsoredAdParsesAndRejectsNonHttpsLinks() {
+        val s = server(200 to """{"ad":{"ad_id":"ad_1","advertiser":"Joe","headline":"Tacos","body":"10% off","url":"https://example.com","label":"Sponsored"}}""",
+            200 to """{"ad":{"ad_id":"ad_2","advertiser":"Bad","headline":"x","body":"y","url":"http://evil.example"}}""",
+            200 to """{"ad":null}""")
+        val api = CinematiqApi(s.url("").toString().trimEnd('/'))
+        assertEquals("ad_1", (api.nextAd("tok") as ApiResult.Ok).value?.adId)
+        assertNull((api.nextAd("tok") as ApiResult.Ok).value)
+        assertNull((api.nextAd("tok") as ApiResult.Ok).value)
+        assertEquals("/v1/ads/next", s.takeRequest().path)
+        s.shutdown()
+    }
+
+    @Test fun adReviewSendsOwnerKey() {
+        val s = server(200 to """{"ad_id":"ad_1","status":"active"}""")
+        val r = CinematiqApi(s.url("").toString().trimEnd('/')).reviewAd("ok", "ad_1", true)
+        assertEquals("active", (r as ApiResult.Ok).value)
+        val req = s.takeRequest()
+        assertEquals("ok", req.getHeader("X-Owner-Key"))
+        assertTrue(JSONObject(req.body.readUtf8()).getBoolean("approve"))
+        s.shutdown()
+    }
 }
