@@ -55,3 +55,9 @@ These parts of the AI Studio build cannot ship as written:
 5. **Promo reels of "creators profiting"** — no made-up earnings or fake testimonials (FTC). AI avatars must be labeled as AI; earnings shown only if real and typical.
 6. **Voice/avatar cloning** — only of people who give consent (customer verifies it's their own face/voice).
 7. **TikTok Shop / posting automation** — only through official APIs (Zernio, Make), respecting platform rate limits.
+
+## 9. Owner decisions (2026-12-09)
+- App code: export the Android project from Google AI Studio into this repo; Claude finishes it here.
+- Mi$ta1500 player: plays only when heard (Lite always on; paid tiers can mute, and mute really pauses).
+- Customer data: consent-based sign-up, all 4 fields required, 18+ check, privacy policy + Terms (incl. 40/50/10 split), "Do not sell my info" opt-out; only email/age/region used for ad analytics.
+- Provider RFP: send now (see docs/PROVIDER_RFP.md).
