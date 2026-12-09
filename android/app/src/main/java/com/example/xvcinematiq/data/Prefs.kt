@@ -19,7 +19,7 @@ data class Settings(
     val tier: LicenseTier = LicenseTier.LITE_FREE,
     val isPublicReleaseEnabled: Boolean = false,
     val webhookUrl: String = "",
-    val portalBaseUrl: String = "https://store.xv-cinematiq.com/annex",
+    val portalBaseUrl: String = com.example.xvcinematiq.net.CinematiqApi.ANNEX_URL,
     val ownerAvatarId: String = OwnerIntro.DEFAULT_AVATAR_ID,
     val ownerVoiceId: String = OwnerIntro.DEFAULT_VOICE_ID,
     val ownerVideoUrl: String = "",
@@ -34,6 +34,9 @@ data class Settings(
     val maskedKeys: String = "",
     val ownerPinHash: String = "",
     val ownerPinSalt: String = "",
+    val apiDeviceId: String = "",
+    val apiToken: String = "",
+    val ownerApiKey: String = "",
 )
 
 class Prefs(private val context: Context) {
@@ -56,6 +59,9 @@ class Prefs(private val context: Context) {
         val masked = stringPreferencesKey("maskedKeys")
         val pinHash = stringPreferencesKey("ownerPinHash")
         val pinSalt = stringPreferencesKey("ownerPinSalt")
+        val apiDevice = stringPreferencesKey("apiDeviceId")
+        val apiToken = stringPreferencesKey("apiToken")
+        val ownerApiKey = stringPreferencesKey("ownerApiKey")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map(::read)
@@ -65,7 +71,7 @@ class Prefs(private val context: Context) {
             tier = p[K.tier]?.let { runCatching { LicenseTier.valueOf(it) }.getOrNull() } ?: LicenseTier.LITE_FREE,
             isPublicReleaseEnabled = p[K.public] ?: false,
             webhookUrl = p[K.webhook] ?: "",
-            portalBaseUrl = p[K.portal] ?: Settings().portalBaseUrl,
+            portalBaseUrl = p[K.portal]?.takeUnless { it.contains("store.xv-cinematiq.com") } ?: Settings().portalBaseUrl,
             ownerAvatarId = p[K.avatar] ?: OwnerIntro.DEFAULT_AVATAR_ID,
             ownerVoiceId = p[K.voice] ?: OwnerIntro.DEFAULT_VOICE_ID,
             ownerVideoUrl = p[K.video] ?: "",
@@ -80,6 +86,9 @@ class Prefs(private val context: Context) {
             maskedKeys = p[K.masked] ?: "",
             ownerPinHash = p[K.pinHash] ?: "",
             ownerPinSalt = p[K.pinSalt] ?: "",
+            apiDeviceId = p[K.apiDevice] ?: "",
+            apiToken = p[K.apiToken] ?: "",
+            ownerApiKey = p[K.ownerApiKey] ?: "",
         )
 
     suspend fun update(transform: (Settings) -> Settings) {
@@ -103,6 +112,9 @@ class Prefs(private val context: Context) {
             p[K.masked] = s.maskedKeys
             p[K.pinHash] = s.ownerPinHash
             p[K.pinSalt] = s.ownerPinSalt
+            p[K.apiDevice] = s.apiDeviceId
+            p[K.apiToken] = s.apiToken
+            p[K.ownerApiKey] = s.ownerApiKey
         }
     }
 

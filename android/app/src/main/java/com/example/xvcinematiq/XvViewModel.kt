@@ -5,7 +5,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.xvcinematiq.data.*
 import com.example.xvcinematiq.domain.*
+import com.example.xvcinematiq.net.ApiResult
+import com.example.xvcinematiq.net.CinematiqApi
 import com.example.xvcinematiq.net.DispatchResult
+import com.example.xvcinematiq.net.RenderJob
 import com.example.xvcinematiq.net.WebhookDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -21,6 +24,7 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = XvDatabase.get(app).dao()
     private val prefs = Prefs(app)
     private val dispatcher = WebhookDispatcher()
+    private val api = CinematiqApi()
 
     val settings: StateFlow<Settings> = prefs.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val customer = dao.latestCustomer().stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -346,6 +350,91 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
             s.copy(maskedKeys = map.entries.joinToString(";") { "${it.key}=${it.value}" })
         }
         _message.value = "${b.name} bound (only a fingerprint is kept)."
+    }
+
+    // ---- Cloud renders (XV Cinematiq API -> Make -> ElevenLabs + HeyGen) ----
+    private val _renders = MutableStateFlow<List<RenderJob>>(emptyList())
+    val renders: StateFlow<List<RenderJob>> = _renders
+    private val _renderBusy = MutableStateFlow(false)
+    val renderBusy: StateFlow<Boolean> = _renderBusy
+    private var pollingRenders = false
+
+    /** Gets this install's device token from the API once, then reuses it. */
+    private suspend fun deviceToken(): String? {
+        settings.value.apiToken.takeIf { it.isNotBlank() }?.let { return it }
+        val stored = prefs.settings.first().apiToken
+        if (stored.isNotBlank()) return stored
+        return when (val r = withContext(Dispatchers.IO) { api.register() }) {
+            is ApiResult.Ok -> { prefs.update { it.copy(apiDeviceId = r.value.deviceId, apiToken = r.value.token) }; r.value.token }
+            is ApiResult.Err -> { _message.value = r.message; null }
+        }
+    }
+
+    fun submitRender(title: String, script: String, voiceId: String?, avatarId: String?, useOwnerLikeness: Boolean) = viewModelScope.launch {
+        if (_renderBusy.value) return@launch
+        val isOwner = _ownerUnlocked.value
+        if (!isOwner && !settings.value.isPublicReleaseEnabled && !ReleaseState.isLaunched()) {
+            _message.value = "Renders open on launch day (${ReleaseState.LAUNCH_DATE})."
+            return@launch
+        }
+        if (title.isBlank() || script.trim().length < 10) { _message.value = "Add a title and a script (10+ characters)."; return@launch }
+        _renderBusy.value = true
+        try {
+            val token = deviceToken() ?: return@launch
+            val ownerKey = if (isOwner) settings.value.ownerApiKey.takeIf { it.isNotBlank() } else null
+            if (isOwner && ownerKey == null) { _message.value = "Add your Owner API key in the Motherboard first."; return@launch }
+            val voice = if (isOwner && useOwnerLikeness) null else voiceId
+            val avatar = if (isOwner && useOwnerLikeness) null else avatarId
+            when (val r = withContext(Dispatchers.IO) { api.createRender(token, title.trim(), script.trim(), voice, avatar, ownerKey) }) {
+                is ApiResult.Ok -> {
+                    _renders.value = listOf(r.value) + _renders.value.filterNot { it.jobId == r.value.jobId }
+                    _message.value = "Render queued: ${r.value.title}."
+                    startRenderPolling()
+                }
+                is ApiResult.Err -> {
+                    if (r.code == 401) prefs.update { it.copy(apiToken = "", apiDeviceId = "") }
+                    _message.value = r.message
+                }
+            }
+        } finally { _renderBusy.value = false }
+    }
+
+    fun refreshRenders() = viewModelScope.launch {
+        val token = settings.value.apiToken.ifBlank { prefs.settings.first().apiToken }
+        if (token.isBlank()) return@launch
+        when (val r = withContext(Dispatchers.IO) { api.listRenders(token) }) {
+            is ApiResult.Ok -> { _renders.value = r.value; if (r.value.any { !it.isFinal }) startRenderPolling() }
+            is ApiResult.Err -> _message.value = r.message
+        }
+    }
+
+    private fun startRenderPolling() {
+        if (pollingRenders) return
+        pollingRenders = true
+        viewModelScope.launch {
+            try {
+                while (_renders.value.any { !it.isFinal }) {
+                    delay(60_000)
+                    val token = settings.value.apiToken
+                    if (token.isBlank()) break
+                    val updated = _renders.value.map { job ->
+                        if (job.isFinal) job
+                        else (withContext(Dispatchers.IO) { api.getRender(token, job.jobId) } as? ApiResult.Ok)?.value ?: job
+                    }
+                    updated.filter { u -> u.status == "ready" && _renders.value.any { it.jobId == u.jobId && !it.isFinal } }
+                        .forEach { _message.value = "Your video is ready: ${it.title}" }
+                    _renders.value = updated
+                }
+            } finally { pollingRenders = false }
+        }
+    }
+
+    fun saveOwnerApiKey(key: String) = viewModelScope.launch {
+        if (!_ownerUnlocked.value) return@launch
+        val k = key.trim()
+        if (k.isNotEmpty() && !Regex("^[a-f0-9]{48}$").matches(k)) { _message.value = "That doesn't look like the Owner API key."; return@launch }
+        prefs.update { it.copy(ownerApiKey = k) }
+        _message.value = if (k.isEmpty()) "Owner API key removed." else "Owner API key saved on this phone."
     }
 
     // ---- Mi$ta1500 ----

@@ -38,7 +38,7 @@ Owner decisions in `XV_CINEMATIQ_SPEC.md` §9 apply on top of this list.
 - [x] On Engine Deck (prominent for Lite), editable in Treasury: HeyGen Avatar ID, Share Video URL, Voice Clone ID
 - [x] Expandable transcript, "Play Voice Intro" (on-device TTS), HeyGen video launcher
 - [x] Script explains 3 tiers, 40/50/10 vs 100% rights, Feature Films, Vivid AI Landscapes, Pure Gold cloning, memory vault, XV Gameplan
-- [ ] Real asset: owner's HeyGen avatar + ElevenLabs voice clone already proven in the live render pipeline
+- [x] Real asset: owner's HeyGen avatar + ElevenLabs voice clone are wired as the owner-only render defaults (Cloud Render → "Use my own avatar and voice"); rendering the intro video itself is the owner's call (~$0.50–1 of HeyGen credit)
 
 ## F. Three tiers
 | | LITE_FREE `LITE 1X` | CREATOR_SUPREME_500 `SUPREME 4X` | ENTERPRISE_2500 `APEX 16X` |
@@ -53,7 +53,7 @@ Owner decisions in `XV_CINEMATIQ_SPEC.md` §9 apply on top of this list.
 | Extras | — | Vivid AI Landscapes, XV Gameplan procurement, API procurement, audio mute | multi-unit Landscapes, priority 25% clearinghouse |
 | Rights | 40% Creator / 50% Owner / 10% App | 100% Creator commercial | 100% Creator commercial |
 - [x] Tier model + gating in code
-- [ ] Specs above shown as targets, delivered only as far as the connected providers really support ⚠4
+- [x] Specs above shown as targets, delivered only as far as the connected providers really support ⚠4 (Cloud Render delivers 1080p 9:16 captioned video today; per-tier render quotas and script limits enforced server-side)
 
 ## G. Tab 1 — ENGINE DECK
 - [x] Episode selector + quick creator (`EpisodeEntity`)
@@ -98,6 +98,19 @@ Owner decisions in `XV_CINEMATIQ_SPEC.md` §9 apply on top of this list.
 - [x] Kotlin, Compose, Material 3, Room (KSP, migrations / destructive fallback), DataStore, ViewModel + StateFlow + `collectAsStateWithLifecycle`, OkHttp
 - [x] `Modifier.testTag` on all controls, 48dp touch targets, `contentDescription` on action icons
 - [x] JVM tests: 40/50/10 vs 100%; 25% clearinghouse; 18+ validation; tier escalation (script/clipper/voice/avatar); Gameplan 80/15/5; +50% flat price and Month-36 >=15%; 5 reels × 5 platforms × 36h + RFP email; stealth default false; memory heartbeat
+
+## M. Cloud Render backend (XV Cinematiq API)
+- [x] Cloudflare Worker `xv-cinematiq-api` live at https://xv-cinematiq-api.xvindustries.workers.dev with D1 (`devices`, `jobs`) — `backend/xv-cinematiq-api/`
+- [x] Device tokens (hash-only storage), owner key (constant-time check), launch gate (customers blocked until Dec 31, midnight CT)
+- [x] Customers limited to stock voices/avatars; owner's own avatar + voice clone owner-only
+- [x] Tier quotas (1 / 10 / 40 renders a day), script limits (600 / 3,000 / 6,000), global daily cap (20) to protect HeyGen spend
+- [x] Make gateway scenario 7378476 (webhook 3165819) → Airtable `Episodes_Master` (new fields `App_Job_ID`, `Voice_ID`) → existing render 7372121 (now reads `Voice_ID`) + collect 7372122
+- [x] App: Engine Deck → "Cloud Render" (script, voice, presenter, render, status polling, open video); Owner Motherboard → Owner API key
+- [x] Public privacy policy URL for the Play listing: https://xv-cinematiq-api.xvindustries.workers.dev/privacy (now discloses cloud renders)
+- [x] Portal annex default moved to https://xv-cinematiq-api.xvindustries.workers.dev/annex (the old store.xv-cinematiq.com domain isn't owned)
+- [x] Tests: 7 backend (Node) + 44 Android JVM/Robolectric; release `.aab` builds (unsigned until the owner's upload key exists)
+- [ ] Owner: Stripe Payment Links for $500 / $2,500 → paste into the annex, then wire a Stripe webhook to `/v1/admin/tier`
+- [ ] Owner: Google Play developer account ($25), upload key, Data Safety form, upload the signed `.aab`
 
 ## Notes (⚠)
 1. Personal data: per owner decision, consent-based with privacy policy, Terms and a Do-not-sell opt-out; Play's Data Safety form must list name, address, DOB, email. Address and DOB are not resold.

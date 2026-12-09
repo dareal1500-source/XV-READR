@@ -262,6 +262,20 @@ fun TreasuryScreen(vm: XvViewModel) {
         }
         BlueButton("Lock Motherboard", "owner_lock", Modifier.fillMaxWidth()) { vm.lockOwner() }
     }
+    GlassCard(title = "Owner API Access (Cloud Render)") {
+        var key by rememberSaveable { mutableStateOf("") }
+        Label(if (s.ownerApiKey.isBlank()) "No Owner API key on this phone yet." else "Owner API key saved (ends …${s.ownerApiKey.takeLast(4)}).")
+        Label("The Owner API key lets this phone render with your own avatar and voice, with no daily limit, before launch. Keep it private.")
+        XvField(key, { key = it }, "Paste Owner API key", "owner_api_key")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GoldButton("Save key", "owner_api_save") { vm.saveOwnerApiKey(key); key = "" }
+            BlueButton("Remove", "owner_api_remove") { vm.saveOwnerApiKey("") }
+        }
+        if (s.apiDeviceId.isNotBlank()) Label("This phone's device ID: ${s.apiDeviceId}")
+        BlueButton("Open public privacy policy", "owner_privacy_url", Modifier.fillMaxWidth()) {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.example.xvcinematiq.net.CinematiqApi.PRIVACY_URL)))
+        }
+    }
     GlassCard(title = "Settlement Totals (USD)") {
         Label("Owner \$${owner.usd()} • App \$${app.usd()} • Creator \$${creator.usd()}")
         Label("1:1 USD reserve (tracked here, settled on the web portal): \$${(owner + app).usd()}", Xv.GoldLight)

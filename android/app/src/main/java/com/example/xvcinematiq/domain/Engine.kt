@@ -10,6 +10,11 @@ data class ReleaseState(val isPublicReleaseEnabled: Boolean = false) {
     companion object {
         /** Planned public launch. Going public still needs the owner to tap GO PUBLIC and confirm. */
         val LAUNCH_DATE: java.time.LocalDate = java.time.LocalDate.of(2026, 12, 31)
+
+        /** Launch moment: midnight US Central on LAUNCH_DATE (the server uses the same rule for renders). */
+        val LAUNCH_INSTANT: java.time.Instant = LAUNCH_DATE.atTime(6, 0).toInstant(java.time.ZoneOffset.UTC)
+
+        fun isLaunched(now: java.time.Instant = java.time.Instant.now()): Boolean = !now.isBefore(LAUNCH_INSTANT)
     }
     fun goPublic(confirmed: Boolean) = if (confirmed) copy(isPublicReleaseEnabled = true) else this
     fun lockPrivate() = copy(isPublicReleaseEnabled = false)

@@ -120,15 +120,15 @@ fun XvTopBar(isPublic: Boolean, onGoPublic: () -> Unit, onLock: () -> Unit, isOw
                 Image(painterResource(R.drawable.ic_crowned_elephant), contentDescription = "XV Cinematiq crest",
                     modifier = Modifier.size(48.dp).testTag("crest").pointerInput(Unit) { detectTapGestures(onLongPress = { onCrestLongPress() }) })
                 Column {
-                    Text("XV Cinematiq", color = Xv.GoldLight, fontWeight = FontWeight.Bold)
-                    Text("Powered by XV DYNO • XV Industries LLC", fontSize = 11.sp, color = androidx.compose.ui.graphics.Color.White)
+                    Text("XV Cinematiq", color = Xv.GoldLight, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text("Powered by XV DYNO", fontSize = 11.sp, color = androidx.compose.ui.graphics.Color.White, maxLines = 1)
                 }
             }
         },
         actions = {
             val state = ReleaseState(isPublic)
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 8.dp)) {
-                Text(state.badge, fontSize = 10.sp, color = if (isPublic) Xv.GoldLight else androidx.compose.ui.graphics.Color(0xFFFFB4AB))
+                Text(if (isPublic) state.badge else "PRIVATE • LAUNCH DEC 31", fontSize = 10.sp, maxLines = 1, color = if (isPublic) Xv.GoldLight else androidx.compose.ui.graphics.Color(0xFFFFB4AB))
                 if (isOwner) {
                     if (isPublic) BlueButton("Lock Private", "lock_private", onClick = onLock)
                     else GoldButton("GO PUBLIC", "go_public", onClick = onGoPublic)

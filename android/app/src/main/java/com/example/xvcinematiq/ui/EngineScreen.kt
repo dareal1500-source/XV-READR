@@ -32,7 +32,7 @@ import com.example.xvcinematiq.domain.*
 import com.example.xvcinematiq.ui.*
 import java.util.Locale
 
-enum class StudioMode(val label: String) { SCRIPT("Script & Dominance"), REELS("5 Promo Reels"), CLIPPER("Hyper-Clipper"), CLONING("Pure Gold Cloning") }
+enum class StudioMode(val label: String) { SCRIPT("Script & Dominance"), RENDER("Cloud Render"), REELS("5 Promo Reels"), CLIPPER("Hyper-Clipper"), CLONING("Pure Gold Cloning") }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,6 +55,7 @@ fun EngineScreen(vm: XvViewModel) {
     }
     when (mode) {
         StudioMode.SCRIPT -> ScriptStudio(vm, s.tier)
+        StudioMode.RENDER -> RenderStudio(vm, s.tier)
         StudioMode.REELS -> if (isOwner) PromoReelsSuite(vm) else ScriptStudio(vm, s.tier)
         StudioMode.CLIPPER -> ClipperStudio(vm, s.tier)
         StudioMode.CLONING -> CloningStudio(vm, s.tier)

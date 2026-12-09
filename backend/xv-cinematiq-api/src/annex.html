@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XV Cinematiq Portal Annex</title>
+<style>
+  :root { --blue:#0D2B7A; --blue2:#1E56D9; --gold:#D4AF37; --gold2:#F5D061; --ink:#060A14; }
+  body { margin:0; font-family: system-ui, sans-serif; background: linear-gradient(160deg,var(--blue2),var(--blue) 40%,var(--ink)); color:#fff; min-height:100vh; }
+  main { max-width:560px; margin:0 auto; padding:24px 16px; }
+  h1 { color:var(--gold2); margin:0 0 4px; }
+  .card { background:rgba(30,86,217,.2); border:1px solid var(--gold); border-radius:16px; padding:16px; margin:14px 0; }
+  .btn { display:block; text-align:center; background:var(--gold); color:var(--ink); font-weight:700; padding:14px; border-radius:12px; text-decoration:none; margin-top:10px; }
+  small { color:#cdd6ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>XV Cinematiq Portal</h1>
+  <small>External Web Portal Annex • XV Industries LLC • powered by XV DYNO</small>
+  <div class="card">
+    <h2 id="tier">License</h2>
+    <p id="price"></p>
+    <p>Payments are processed by a licensed payment processor. Settlement is 1:1 in USD; USDC payout available through the processor where supported.</p>
+    <a class="btn" id="pay" href="#">Continue to secure checkout</a>
+  </div>
+  <div class="card">
+    <h3>Rights</h3>
+    <p>Paid licenses: you hold 100% commercial usage rights. Cinematiq Lite content splits revenue 40% creator / 50% XV Industries LLC / 10% app, as accepted in the Terms.</p>
+  </div>
+  <small>This annex holds no card, bank or wallet data.</small>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const names = { CREATOR_SUPREME_500: "Creator Supreme ($500 perpetual)", ENTERPRISE_2500: "Enterprise Empire ($2,500 agency)" };
+  document.getElementById("tier").textContent = names[q.get("tier")] || "XV Cinematiq License";
+  document.getElementById("price").textContent = q.get("price_usd") ? "Price: $" + q.get("price_usd") + " USD" : "";
+  // The owner sets CHECKOUT_BASE to their Stripe Payment Link / Checkout URL when the portal goes live.
+  const CHECKOUT_BASE = "";
+  const pay = document.getElementById("pay");
+  if (CHECKOUT_BASE) pay.href = CHECKOUT_BASE + "?client_reference_id=" + encodeURIComponent(q.get("customer") || "") + "&" + (q.get("affid") ? "affid=" + q.get("affid") : "");
+  else { pay.textContent = "Checkout opens when XV Cinematiq goes public"; pay.removeAttribute("href"); }
+</script>
+</body>
+</html>
