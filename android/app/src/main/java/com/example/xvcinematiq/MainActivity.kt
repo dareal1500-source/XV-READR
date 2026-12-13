@@ -37,6 +37,7 @@ import com.example.xvcinematiq.ui.*
 class XvApp : Application()
 
 enum class Tab(val label: String, val icon: ImageVector, val tag: String) {
+    SUITES("Suites", Icons.Filled.Dashboard, "tab_suites"),
     ENGINE("Engine", Icons.Filled.Movie, "tab_engine"),
     MARKETING("Gameplan", Icons.Filled.Campaign, "tab_marketing"),
     FORGE("Forge", Icons.Filled.Code, "tab_forge"),
@@ -66,7 +67,7 @@ fun XvRoot(vm: XvViewModel) {
         if (customer == null) {
             RegistrationGate(vm)
         } else {
-            var tab by rememberSaveable { mutableStateOf(Tab.ENGINE) }
+            var tab by rememberSaveable { mutableStateOf(Tab.SUITES) }
             var confirmPublic by remember { mutableStateOf(false) }
             var askOwner by remember { mutableStateOf(false) }
             val isOwner by vm.ownerUnlocked.collectAsStateWithLifecycle()
@@ -84,6 +85,7 @@ fun XvRoot(vm: XvViewModel) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
                                 when (tab) {
+                                    Tab.SUITES -> SuitesScreen(vm)
                                     Tab.ENGINE -> EngineScreen(vm)
                                     Tab.MARKETING -> GameplanScreen(vm)
                                     Tab.FORGE -> ForgeScreen(vm)

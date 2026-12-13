@@ -290,6 +290,16 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
         _message.value = "Sponsorship recorded."
     }
 
+    /** XV Monetize Max gate: content deploys only after the review passes. */
+    fun deployContent(workflow: VideoWorkflow, title: String, platforms: List<Platform>, report: MonetizeReport) = viewModelScope.launch {
+        if (!report.readyToDeploy) {
+            _message.value = "Monetize Max: fix ${report.blockers.size} item(s) before deploying."
+            return@launch
+        }
+        logAnalytics("monetize_max_passed", mapOf("workflow" to workflow.name, "score" to report.score.toString()))
+        scheduleBlast(null, platforms, "[${workflow.label}] $title", 0)
+    }
+
     fun scheduleBlast(episodeId: Long?, platforms: List<Platform>, message: String, inHours: Int) = viewModelScope.launch {
         val at = nowMs() + inHours * 3_600_000L
         val r = sendWebhook("marketing_blast", """{"episode_id":${episodeId ?: "null"},"platforms":${platforms.map { it.name }.json()},"message":"${message.esc()}","scheduled_at":$at}""")
