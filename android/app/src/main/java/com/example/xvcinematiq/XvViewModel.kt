@@ -290,6 +290,28 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
         _message.value = "Sponsorship recorded."
     }
 
+    // ---- XV Writers Suite: one project, saved as JSON so every element stays separate ----
+    private val writersFile = java.io.File(getApplication<Application>().filesDir, "writers_project.json")
+    private val _writers = MutableStateFlow(WritersProject())
+    val writers: StateFlow<WritersProject> = _writers
+
+    init {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            if (writersFile.exists()) _writers.value = runCatching { WritersStore.fromJson(writersFile.readText()) }.getOrDefault(WritersProject())
+        }
+    }
+
+    fun updateWriters(transform: (WritersProject) -> WritersProject) {
+        _writers.value = transform(_writers.value)
+        val snapshot = _writers.value
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { writersFile.writeText(WritersStore.toJson(snapshot)) }
+    }
+
+    fun sendWritersRelease() = viewModelScope.launch {
+        val r = sendWebhook("writers_suite_release", WritersDistribution.automationPayload(_writers.value))
+        _message.value = if (r is DispatchResult.Sent) "Sent to automation (Make)." else "Staged; it sends once the webhook is set."
+    }
+
     /** XV Monetize Max gate: content deploys only after the review passes. */
     fun deployContent(workflow: VideoWorkflow, title: String, platforms: List<Platform>, report: MonetizeReport) = viewModelScope.launch {
         if (!report.readyToDeploy) {

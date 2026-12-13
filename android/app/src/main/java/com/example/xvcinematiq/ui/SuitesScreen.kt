@@ -1,5 +1,8 @@
 package com.example.xvcinematiq
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -27,10 +30,11 @@ fun SuitesScreen(vm: XvViewModel) {
     Spacer(Modifier.height(8.dp))
     TabRow(selectedTabIndex = suite, containerColor = Xv.Obsidian, contentColor = Xv.GoldLight) {
         Tab(selected = suite == 0, onClick = { suite = 0 }, text = { Text("XV Video Suite") }, modifier = Modifier.testTag("suite_video"))
-        Tab(selected = suite == 1, onClick = { suite = 1 }, text = { Text("XV Dropship Suite") }, modifier = Modifier.testTag("suite_dropship"))
+        Tab(selected = suite == 1, onClick = { suite = 1 }, text = { Text("XV Writers Suite") }, modifier = Modifier.testTag("suite_writers"))
+        Tab(selected = suite == 2, onClick = { suite = 2 }, text = { Text("XV Dropship Suite") }, modifier = Modifier.testTag("suite_dropship"))
     }
     Spacer(Modifier.height(8.dp))
-    if (suite == 0) VideoSuite(vm) else DropshipSuite()
+    when (suite) { 0 -> VideoSuite(vm); 1 -> WritersSuite(vm); else -> DropshipSuite() }
 }
 
 @Composable
@@ -157,5 +161,151 @@ private fun DropshipSuite() {
             Spacer(Modifier.height(4.dp))
             Text("In XV: ${l.inApp}", color = Xv.Gold, fontSize = 12.sp)
         }
+    }
+}
+
+// ---------------- XV Writers Suite ----------------
+private fun copyText(ctx: Context, label: String, text: String) {
+    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
+@Composable
+private fun WritersSuite(vm: XvViewModel) {
+    val p by vm.writers.collectAsStateWithLifecycle()
+    var stage by rememberSaveable { mutableStateOf(WriterStage.INSPIRATION) }
+    GlassCard(title = "Your story, step by step") {
+        WriterStage.values().forEachIndexed { i, s ->
+            val selected = s == stage
+            Button(
+                onClick = { stage = s },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selected) Xv.Gold else Xv.RoyalBlue,
+                    contentColor = if (selected) Xv.Obsidian else Xv.GoldLight,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 48.dp).testTag("ws_${s.name.lowercase()}"),
+            ) { Text("${i + 1}. ${s.label}", fontWeight = FontWeight.Bold) }
+        }
+        Spacer(Modifier.height(4.dp))
+        Label(stage.purpose, Xv.Gold)
+    }
+    when (stage) {
+        WriterStage.INSPIRATION -> InspirationStage(vm, p)
+        WriterStage.STORY_WRITER -> StoryWriterStage(vm, p)
+        WriterStage.SCREENPLAY -> ScreenplayStage(vm, p)
+        WriterStage.MARKETING -> MarketingStage(p)
+        WriterStage.DISTRIBUTION -> DistributionStage(vm, p)
+    }
+}
+
+@Composable
+private fun InspirationStage(vm: XvViewModel, p: WritersProject) {
+    GlassCard(title = "Inspiration") {
+        XvField(p.title, { t -> vm.updateWriters { it.copy(title = t) } }, "Title", "ws_title")
+        XvField(p.genre, { g -> vm.updateWriters { it.copy(genre = g) } }, "Genre (drama, comedy, thriller...)", "ws_genre")
+        XvField(p.inspiration, { s -> vm.updateWriters { it.copy(inspiration = s) } }, "What story are you telling? (2-4 sentences)",
+            "ws_inspiration", singleLine = false, modifier = Modifier.heightIn(min = 120.dp))
+        Text("${p.inspiration.length} characters (keep it short: under 400)", color = Xv.Gold, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun StoryWriterStage(vm: XvViewModel, p: WritersProject) {
+    GlassCard(title = "Draft") {
+        Label("Write freely. Tip: start scenes with INT. or EXT., write dialogue as NAME: line, and music as MUSIC: song.")
+        XvField(p.draft, { d -> vm.updateWriters { it.copy(draft = d) } }, "Draft", "ws_draft",
+            singleLine = false, modifier = Modifier.heightIn(min = 220.dp))
+    }
+    GlassCard(title = "Character matrix") {
+        p.characters.forEachIndexed { i, c ->
+            Text("${c.name.ifBlank { "Character ${i + 1}" }}: ${c.developmentPercent}% developed", color = Xv.GoldLight, fontWeight = FontWeight.Bold)
+            fun upd(f: (StoryCharacter) -> StoryCharacter) = vm.updateWriters { pr ->
+                pr.copy(characters = pr.characters.mapIndexed { j, x -> if (j == i) f(x) else x })
+            }
+            XvField(c.name, { v -> upd { it.copy(name = v) } }, "Name", "ws_c${i}_name")
+            XvField(c.role, { v -> upd { it.copy(role = v) } }, "Role (lead, rival, mentor...)", "ws_c${i}_role")
+            XvField(c.want, { v -> upd { it.copy(want = v) } }, "Wants (outer goal)", "ws_c${i}_want")
+            XvField(c.need, { v -> upd { it.copy(need = v) } }, "Needs (inner truth)", "ws_c${i}_need")
+            XvField(c.flaw, { v -> upd { it.copy(flaw = v) } }, "Flaw", "ws_c${i}_flaw")
+            XvField(c.arc, { v -> upd { it.copy(arc = v) } }, "Arc (how they change)", "ws_c${i}_arc")
+            XvField(c.voice, { v -> upd { it.copy(voice = v) } }, "Voice (how they talk)", "ws_c${i}_voice")
+            TextButton(onClick = { vm.updateWriters { pr -> pr.copy(characters = pr.characters.filterIndexed { j, _ -> j != i }) } },
+                modifier = Modifier.testTag("ws_c${i}_remove")) { Text("Remove", color = Xv.Gold) }
+            HorizontalDivider(color = Xv.Gold.copy(alpha = 0.3f))
+        }
+        GoldButton("Add character", "ws_add_char", Modifier.fillMaxWidth()) {
+            vm.updateWriters { it.copy(characters = it.characters + StoryCharacter(name = "")) }
+        }
+    }
+}
+
+@Composable
+private fun ScreenplayStage(vm: XvViewModel, p: WritersProject) {
+    val ctx = LocalContext.current
+    var editing by remember { mutableStateOf<Int?>(null) }
+    var editText by remember { mutableStateOf("") }
+    GlassCard(title = "Screenplay Builder") {
+        GoldButton(if (p.elements.isEmpty()) "Build screenplay from draft" else "Rebuild from draft (replaces edits)", "ws_build", Modifier.fillMaxWidth(),
+            enabled = p.draft.isNotBlank()) {
+            vm.updateWriters { it.copy(elements = ScreenplayBuilder.build(it.draft)) }
+        }
+        if (p.elements.isNotEmpty()) {
+            val b = ScreenplayBuilder.breakdown(p.elements)
+            Spacer(Modifier.height(6.dp))
+            Label("${b.scenes} scenes • ${b.locations.size} locations • ${b.speakingParts.size} speaking parts • ${b.musicCues.size} music cues • ${b.wordCount} words")
+            Spacer(Modifier.height(6.dp))
+            BlueButton("Copy screenplay (Fountain)", "ws_copy_fountain", Modifier.fillMaxWidth()) {
+                copyText(ctx, "Screenplay", ScreenplayBuilder.toFountain(p.title, p.elements))
+            }
+        }
+    }
+    if (p.elements.isNotEmpty()) {
+        GlassCard(title = "Elements (each held separately; tap to edit)") {
+            p.elements.forEach { e ->
+                if (editing == e.id) {
+                    XvField(editText, { editText = it }, e.type.name.replace('_', ' '), "ws_edit_${e.id}", singleLine = false)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { vm.updateWriters { it.copy(elements = ScreenplayBuilder.edit(it.elements, e.id, editText)) }; editing = null }) { Text("Save", color = Xv.Gold) }
+                        TextButton(onClick = { vm.updateWriters { it.copy(elements = ScreenplayBuilder.move(it.elements, e.id, -1)) } }) { Text("Up", color = Xv.GoldLight) }
+                        TextButton(onClick = { vm.updateWriters { it.copy(elements = ScreenplayBuilder.move(it.elements, e.id, 1)) } }) { Text("Down", color = Xv.GoldLight) }
+                        TextButton(onClick = { vm.updateWriters { it.copy(elements = ScreenplayBuilder.delete(it.elements, e.id)) }; editing = null }) { Text("Delete", color = Xv.GoldLight) }
+                    }
+                } else {
+                    TextButton(onClick = { editing = e.id; editText = e.text }, modifier = Modifier.fillMaxWidth().testTag("ws_el_${e.id}")) {
+                        Text("Sc ${e.scene} • ${e.type.name.replace('_', ' ')}: ${e.text}", color = Xv.GoldLight, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarketingStage(p: WritersProject) {
+    val ctx = LocalContext.current
+    val kit = remember(p) { WritersMarketing.kit(p) }
+    GlassCard(title = "Marketing, Collab & Promo") {
+        Text("Tagline", color = Xv.Gold, fontWeight = FontWeight.Bold); Label(kit.tagline)
+        Spacer(Modifier.height(6.dp))
+        Text("Announcement post", color = Xv.Gold, fontWeight = FontWeight.Bold); Label(kit.announcementPost)
+        BlueButton("Copy post", "ws_copy_post", Modifier.fillMaxWidth()) { copyText(ctx, "Post", kit.announcementPost) }
+        Spacer(Modifier.height(6.dp))
+        Text("Trailer beats", color = Xv.Gold, fontWeight = FontWeight.Bold); kit.trailerBeats.forEach { Label("• $it") }
+        Spacer(Modifier.height(6.dp))
+        Text("Collab targets", color = Xv.Gold, fontWeight = FontWeight.Bold); kit.collabTargets.forEach { Label("• $it") }
+        Spacer(Modifier.height(6.dp))
+        Text("Promo schedule", color = Xv.Gold, fontWeight = FontWeight.Bold); kit.promoSchedule.forEach { Label("• $it") }
+    }
+}
+
+@Composable
+private fun DistributionStage(vm: XvViewModel, p: WritersProject) {
+    GlassCard(title = "Development & Distribution") {
+        WritersDistribution.PIPELINE.forEachIndexed { i, s ->
+            Label("${i + 1}. ${s.name}" + if (s.automatable) "  (can run automatically)" else "  (you)")
+        }
+        Spacer(Modifier.height(8.dp))
+        GoldButton("Send to automation", "ws_send_auto", Modifier.fillMaxWidth(), enabled = p.elements.isNotEmpty()) { vm.sendWritersRelease() }
+        if (p.elements.isEmpty()) Text("Build the screenplay first.", color = Xv.Gold, fontSize = 11.sp)
     }
 }
