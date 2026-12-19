@@ -88,6 +88,15 @@ class ExampleUnitTest {
         }
     }
 
+    @Test fun musicVideoScriptIsFreeAndCutToSongSections() {
+        assertTrue(ScriptFormat.MUSIC_VIDEO in Studio.allowedFormats(LicenseTier.LITE_FREE))
+        val script = Studio.compileFountain("Vampir3s", "Open on the city at night", ScriptFormat.MUSIC_VIDEO, LicenseTier.LITE_FREE, null)
+        assertTrue(script.contains("Format: Music Video (3-5 min)"))
+        assertTrue(script.contains("HOOK (0-3s): Open on the city at night"))
+        Studio.MUSIC_VIDEO_SECTIONS.forEach { assertTrue(script.contains("INT. XV STUDIO - $it")) }
+        assertTrue(script.contains("Artist and song credit"))
+    }
+
     @Test fun hyperClipperMines3_8_16() {
         val script = Studio.compileFountain("T", "Big hook", ScriptFormat.LONGFORM_16_9, LicenseTier.LITE_FREE, null)
         assertEquals(listOf(3, 8, 16), LicenseTier.values().map { HyperClipper.mine(script, it, 900).size })

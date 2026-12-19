@@ -329,7 +329,7 @@ fun ClipperStudio(vm: XvViewModel, tier: LicenseTier) {
         ChoiceRow(episodes.take(6).map { it.title + " #" + it.id }, episode.title + " #" + episode.id, "clip_ep") { v ->
             selected = v.substringAfterLast("#").toLongOrNull()
         }
-        val runtime = when (episode.format) { "FEATURE_FILM" -> 5400; "SHORTFORM_9_16" -> 60; else -> 960 }
+        val runtime = when (episode.format) { "FEATURE_FILM" -> 5400; "SHORTFORM_9_16" -> 60; "MUSIC_VIDEO" -> 240; else -> 960 }
         val clips = remember(episode.id, tier) { HyperClipper.mine(episode.script, tier, runtime) }
         clips.forEach { c -> Label("Clip ${c.index}: ${c.startSec}s–${c.endSec}s • ${c.captionStyle} • \"${c.hook}\"") }
         XvField(perClip, { perClip = it }, "Revenue per clip to record (USD)", "clip_value", number = true)

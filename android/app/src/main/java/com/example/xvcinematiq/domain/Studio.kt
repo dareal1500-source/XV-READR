@@ -5,6 +5,7 @@ import java.security.MessageDigest
 enum class ScriptFormat(val label: String, val paidOnly: Boolean) {
     LONGFORM_16_9("16:9 Longform (15-18 min)", false),
     SHORTFORM_9_16("9:16 Shortform", false),
+    MUSIC_VIDEO("Music Video (3-5 min)", false),
     DUAL_MASTER("Dual Master", false),
     FEATURE_FILM("Feature Film (90-120 min)", true),
 }
@@ -50,7 +51,9 @@ object Studio {
     /** Compiles a simple Fountain-format script skeleton for the chosen format. */
     fun compileFountain(title: String, logline: String, format: ScriptFormat, tier: LicenseTier, landscape: String?): String {
         require(format in allowedFormats(tier)) { "${format.label} needs a paid tier" }
+        if (format == ScriptFormat.MUSIC_VIDEO) return compileMusicVideo(title, logline)
         val scenes = when (format) {
+            ScriptFormat.MUSIC_VIDEO -> MUSIC_VIDEO_SECTIONS.size
             ScriptFormat.SHORTFORM_9_16 -> 3
             ScriptFormat.LONGFORM_16_9 -> 8
             ScriptFormat.DUAL_MASTER -> 8
@@ -72,6 +75,35 @@ object Studio {
             }
             appendLine("FADE OUT.")
         }
+    }
+
+    /** Song sections a music video is cut to, in order. */
+    val MUSIC_VIDEO_SECTIONS = listOf("INTRO", "VERSE 1", "HOOK / CHORUS", "VERSE 2", "HOOK / CHORUS", "BRIDGE", "FINAL CHORUS", "OUTRO")
+
+    /** Beat-synced music video treatment: one scene per song section, artist and song credited. */
+    fun compileMusicVideo(title: String, logline: String): String = buildString {
+        appendLine("Title: $title")
+        appendLine("Credit: Written with XV Cinematiq")
+        appendLine("Format: ${ScriptFormat.MUSIC_VIDEO.label}")
+        appendLine("Notes: Cut every shot on the beat. Credit the artist and song on screen and in the caption.")
+        appendLine()
+        appendLine("FADE IN:")
+        appendLine()
+        MUSIC_VIDEO_SECTIONS.forEachIndexed { i, section ->
+            appendLine("INT. XV STUDIO - $section")
+            appendLine()
+            appendLine(
+                when {
+                    i == 0 -> "HOOK (0-3s): $logline"
+                    section.contains("CHORUS") -> "Performance shot, cuts on every beat, lyric captions on screen."
+                    section == "BRIDGE" -> "Change of look: new location or lighting, slower cuts."
+                    section == "OUTRO" -> "Artist and song credit, streaming links."
+                    else -> "Story shots that match the lyrics."
+                },
+            )
+            appendLine()
+        }
+        appendLine("FADE OUT.")
     }
 }
 
