@@ -8,6 +8,7 @@ import { AD_PACKAGES, validateAd, checkoutUrl, paymentMatches, pickAd, publicAd,
 import {
   TIERS, STOCK_VOICES, STOCK_AVATARS, isLaunched, utcDay, validateRender, mapStatus, isFinal, isTier,
 } from "./logic.js";
+import * as lilxv from "./claude.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" };
@@ -57,10 +58,10 @@ async function callGateway(env, payload) {
   return res.json();
 }
 
-async function readJson(request) {
+async function readJson(request, maxChars = 20000) {
   if (!(request.headers.get("content-type") ?? "").includes("application/json")) return null;
   const text = await request.text();
-  if (text.length > 20000) return null;
+  if (text.length > maxChars) return null;
   try { return JSON.parse(text); } catch { return null; }
 }
 
@@ -240,7 +241,7 @@ function landing(env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
     const method = request.method;
@@ -276,6 +277,33 @@ export default {
       const device = await authDevice(request, env);
       if (!device) return err("Sign in again (device token missing or invalid).", 401);
       return json({ device_id: device.id, tier: device.tier, limits: TIERS[device.tier] ?? TIERS.LITE_FREE });
+    }
+
+    // ---- Lil XV (Claude) ----
+    if (method === "GET" && pathname === "/v1/admin/ai") {
+      if (!isOwner(request, env)) return err("Owner only.", 403);
+      return lilxv.adminAi(env, url);
+    }
+    if (method === "POST" && pathname === "/v1/admin/ai/check") {
+      if (!isOwner(request, env)) return err("Owner only.", 403);
+      return lilxv.adminCheck(env);
+    }
+    const skillM = pathname.match(/^\/v1\/ai\/([a-z]{3,20})$/);
+    if (pathname === "/v1/chat" || pathname.startsWith("/v1/chat/") || pathname === "/v1/memory" || skillM) {
+      const device = await authDevice(request, env);
+      if (!device) return err("Sign in again (device token missing or invalid).", 401);
+      const owner = isOwner(request, env);
+      const day = utcDay();
+      if (method === "GET" && pathname === "/v1/memory") return lilxv.memory(request, env, { device, method });
+      if (method !== "POST" && method !== "PUT") return err("Not found.", 404);
+      const body = await readJson(request, 300000);
+      if (!body) return err("Send JSON (max 300 KB).", 400);
+      if (method === "PUT" && pathname === "/v1/memory") return lilxv.memory(request, env, { device, body, method });
+      if (pathname === "/v1/chat") return lilxv.chat(request, env, ctx, { device, owner, body, day });
+      if (pathname === "/v1/chat/summarize") return lilxv.summarize(request, env, { device, owner, body, day });
+      if (pathname === "/v1/chat/report") return lilxv.report(request, env, { device, body });
+      if (skillM && method === "POST") return lilxv.skill(request, env, { device, owner, body, day, name: skillM[1] });
+      return err("Not found.", 404);
     }
 
     if (pathname === "/v1/renders" || pathname.startsWith("/v1/renders/")) {

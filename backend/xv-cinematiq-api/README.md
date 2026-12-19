@@ -27,6 +27,13 @@ App polls GET /v1/renders/:id ──> Worker asks the gateway for status (at mos
 | GET | `/v1/renders` | device | Last 20 renders for this device |
 | GET | `/v1/renders/{job_id}` | device | One render's status and video URL |
 | POST | `/v1/admin/tier` | owner | Sets a device's tier (until Stripe checkout is wired) |
+| POST | `/v1/chat` | device | Lil XV chat, streamed as server-sent events (`text` pieces, then `done` or `error`) |
+| POST | `/v1/chat/summarize` | device | Folds older messages into a short summary (Haiku 5.5) |
+| POST | `/v1/chat/report` | device | Report an AI reply (Google Play AI-generated content policy) |
+| POST | `/v1/ai/{script,hooks,captions,clips,monetize}` | device | Studio tools; return structured JSON |
+| GET/PUT | `/v1/memory` | device | The creator's Lil XV memory (pins + summary), stored per device |
+| GET | `/v1/admin/ai` | owner | AI usage by model (for the 70/30 split), reports, whether the key is set |
+| POST | `/v1/admin/ai/check` | owner | Live test that the Anthropic key works |
 
 Owner requests add the header `X-Owner-Key`. The key is a Worker secret, `OWNER_KEY`.
 
@@ -48,6 +55,32 @@ Owner requests add the header `X-Owner-Key`. The key is a Worker secret, `OWNER_
 | `MAKE_GATEWAY_URL` | var | Make webhook 3165819 |
 | `MAKE_GATEWAY_KEY` | secret | shared with the Make gateway's filter |
 | `OWNER_KEY` | secret | the owner's key (pasted into the app's Owner Motherboard) |
+| `ANTHROPIC_API_KEY` | secret | Claude key for Lil XV. Must be a **Secret**, never plain text |
+| `AI_DAILY_GLOBAL_CAP` | var | `5000` customer Lil XV calls per day across all devices |
+
+## Lil XV (Claude)
+
+`src/lilxv.js` holds the rules (tested in Node), `src/claude.js` the handlers (official `@anthropic-ai/sdk`).
+
+- Model by tier, chosen on the server: Lite → `claude-haiku-5-5` (effort low, 30 chats/day),
+  Creator Supreme → `claude-sonnet-5-5` (medium, 400/day), Enterprise Empire → `claude-opus-5-5` (medium, 2,000/day). Owner: any of the three, no cap.
+- The frozen Lil XV system prompt is the cached prefix of every request; mode, depth, pins and the thread summary go after it.
+- Sonnet and Opus requests opt into server-side refusal fallbacks (`fallbacks: "default"`).
+- Every call writes a row to `ai_usage` (tokens incl. cache reads/writes) for tier caps and the revenue split.
+
+## Build and deploy
+
+The Worker is bundled because it imports the SDK:
+
+```
+npm install
+npm test
+npx esbuild src/index.js --bundle --format=esm --platform=neutral --target=es2022 \
+  --main-fields=module,main --conditions=worker,browser --loader:.html=text --minify --outfile=dist/worker.js
+```
+
+Upload `dist/worker.js` as module `worker.js` with the bindings above and `keep_bindings: ["secret_text"]`
+so the secrets survive the upload.
 
 Schema: `schema.sql`. Tests: `npm test` (Node 20+, no dependencies).
 

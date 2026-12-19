@@ -2,5 +2,13 @@
   "name": "xv-cinematiq-api",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test" }
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
 }
