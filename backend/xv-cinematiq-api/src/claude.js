@@ -159,14 +159,14 @@ export async function adminCheck(env) {
   if (keyMissing(env)) return json({ ok: false, error: "ANTHROPIC_API_KEY is not set." });
   const raw = String(env.ANTHROPIC_API_KEY);
   const shape = { key_type: raw.trim().slice(0, 10), length: raw.length, has_whitespace: raw !== raw.trim() };
-  if (!raw.trim().startsWith("sk-ant-api")) {
-    return json({ ok: false, ...shape, error: "This isn't a Claude API key. Create one at console.anthropic.com under API Keys; it starts with sk-ant-api." });
+  if (raw.trim().startsWith("sk-ant-adm")) {
+    return json({ ok: false, ...shape, error: "This is an Admin key. Use a regular API key from console.anthropic.com under API Keys." });
   }
   try {
     const msg = await client(env).messages.create({ model: "claude-haiku-5-5", max_tokens: 1024, output_config: { effort: "low" }, messages: [{ role: "user", content: "Reply with: Lil XV online" }] });
     const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-    return json({ ok: true, model: msg.model, reply: text.slice(0, 80) });
+    return json({ ok: true, ...shape, model: msg.model, reply: text.slice(0, 80) });
   } catch (e) {
-    return json({ ok: false, status: apiStatus(e), error: String(e?.message ?? e).slice(0, 300) });
+    return json({ ok: false, ...shape, status: apiStatus(e), error: String(e?.message ?? e).slice(0, 300) });
   }
 }
