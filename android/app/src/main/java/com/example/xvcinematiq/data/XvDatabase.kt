@@ -9,6 +9,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -51,6 +53,22 @@ interface XvDao {
     @Update suspend fun updateWebhook(w: StagedWebhookEntity)
     @Query("SELECT * FROM staged_webhooks ORDER BY id DESC LIMIT 100") fun webhooks(): Flow<List<StagedWebhookEntity>>
     @Query("SELECT * FROM staged_webhooks WHERE status = 'STAGED_PRIVATE' ORDER BY id") suspend fun stagedWebhooks(): List<StagedWebhookEntity>
+
+    // Lil XV
+    @Insert suspend fun insertThread(t: LilXvThreadEntity): Long
+    @Update suspend fun updateThread(t: LilXvThreadEntity)
+    @Query("SELECT * FROM lilxv_threads ORDER BY updatedAt DESC") fun threads(): Flow<List<LilXvThreadEntity>>
+    @Query("SELECT * FROM lilxv_threads WHERE id = :id") suspend fun thread(id: Long): LilXvThreadEntity?
+    @Query("DELETE FROM lilxv_threads WHERE id = :id") suspend fun deleteThread(id: Long)
+    @Insert suspend fun insertMessage(m: LilXvMessageEntity): Long
+    @Update suspend fun updateMessage(m: LilXvMessageEntity)
+    @Query("SELECT * FROM lilxv_messages WHERE threadId = :threadId ORDER BY id") fun messages(threadId: Long): Flow<List<LilXvMessageEntity>>
+    @Query("SELECT * FROM lilxv_messages WHERE threadId = :threadId ORDER BY id") suspend fun messagesNow(threadId: Long): List<LilXvMessageEntity>
+    @Query("DELETE FROM lilxv_messages WHERE threadId = :threadId") suspend fun deleteMessages(threadId: Long)
+    @Insert suspend fun insertPin(p: LilXvPinEntity): Long
+    @Query("DELETE FROM lilxv_pins WHERE id = :id") suspend fun deletePin(id: Long)
+    @Query("SELECT * FROM lilxv_pins ORDER BY id") fun pins(): Flow<List<LilXvPinEntity>>
+    @Query("SELECT * FROM lilxv_pins ORDER BY id") suspend fun pinsNow(): List<LilXvPinEntity>
 }
 
 @Database(
@@ -58,8 +76,9 @@ interface XvDao {
         CustomerProfileEntity::class, AnalyticsLogEntity::class, EpisodeEntity::class, CharacterVaultEntity::class,
         PromoCampaignStatEntity::class, MarketingBlastEntity::class, MerchDesignEntity::class,
         LedgerEntryEntity::class, CollabDealEntity::class, StagedWebhookEntity::class,
+        LilXvThreadEntity::class, LilXvMessageEntity::class, LilXvPinEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class XvDatabase : RoomDatabase() {
@@ -68,8 +87,19 @@ abstract class XvDatabase : RoomDatabase() {
     companion object {
         @Volatile private var instance: XvDatabase? = null
 
+        /** v1 -> v2 adds Lil XV's threads, messages and memory pins without touching existing data. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `lilxv_threads` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `mode` TEXT NOT NULL, `summary` TEXT NOT NULL, `summarizedUpTo` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `lilxv_messages` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `threadId` INTEGER NOT NULL, `role` TEXT NOT NULL, `text` TEXT NOT NULL, `model` TEXT, `reported` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lilxv_messages_threadId` ON `lilxv_messages` (`threadId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `lilxv_pins` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `text` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+            }
+        }
+
         fun get(context: Context): XvDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, XvDatabase::class.java, "xv_cinematiq.db")
+                .addMigrations(MIGRATION_1_2)
                 // Until real migrations exist, a schema change rebuilds the local cache instead of crashing.
                 .fallbackToDestructiveMigration()
                 .build().also { instance = it }

@@ -36,11 +36,12 @@ import com.example.xvcinematiq.ui.*
 
 class XvApp : Application()
 
-enum class Tab(val label: String, val icon: ImageVector, val tag: String) {
+enum class Tab(val label: String, val icon: ImageVector, val tag: String, val ownerOnly: Boolean = false) {
+    LIL_XV("Lil XV", Icons.Filled.SmartToy, "tab_lil_xv"),
     SUITES("Suites", Icons.Filled.Dashboard, "tab_suites"),
     ENGINE("Engine", Icons.Filled.Movie, "tab_engine"),
     MARKETING("Gameplan", Icons.Filled.Campaign, "tab_marketing"),
-    FORGE("Forge", Icons.Filled.Code, "tab_forge"),
+    FORGE("Forge", Icons.Filled.Code, "tab_forge", ownerOnly = true),
     CHECKOUT("Checkout", Icons.Filled.ShoppingCart, "tab_checkout"),
     TREASURY("Treasury", Icons.Filled.AccountBalance, "tab_treasury"),
 }
@@ -71,6 +72,8 @@ fun XvRoot(vm: XvViewModel) {
             var confirmPublic by remember { mutableStateOf(false) }
             var askOwner by remember { mutableStateOf(false) }
             val isOwner by vm.ownerUnlocked.collectAsStateWithLifecycle()
+            val tabs = Tab.values().filter { !it.ownerOnly || isOwner }
+            LaunchedEffect(isOwner) { if (tab !in tabs) tab = Tab.SUITES }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 700.dp
                 Scaffold(
@@ -78,13 +81,14 @@ fun XvRoot(vm: XvViewModel) {
                     snackbarHost = { SnackbarHost(snackbar) },
                     topBar = { XvTopBar(settings.isPublicReleaseEnabled, onGoPublic = { confirmPublic = true }, onLock = vm::lockPrivate,
                         isOwner = isOwner, onCrestLongPress = { if (isOwner) vm.lockOwner() else askOwner = true }) },
-                    bottomBar = { if (!wide) XvBottomBar(tab) { tab = it } },
+                    bottomBar = { if (!wide) XvBottomBar(tab, tabs) { tab = it } },
                 ) { pad ->
                     Row(Modifier.padding(pad).fillMaxSize()) {
-                        if (wide) XvRail(tab) { tab = it }
+                        if (wide) XvRail(tab, tabs) { tab = it }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
                                 when (tab) {
+                                    Tab.LIL_XV -> LilXvScreen(vm)
                                     Tab.SUITES -> SuitesScreen(vm)
                                     Tab.ENGINE -> EngineScreen(vm)
                                     Tab.MARKETING -> GameplanScreen(vm)
@@ -142,12 +146,13 @@ fun XvTopBar(isPublic: Boolean, onGoPublic: () -> Unit, onLock: () -> Unit, isOw
 }
 
 @Composable
-fun XvBottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
+fun XvBottomBar(selected: Tab, tabs: List<Tab> = Tab.values().toList(), onSelect: (Tab) -> Unit) {
     NavigationBar(containerColor = Xv.RoyalBlue) {
-        Tab.values().forEach { t ->
+        tabs.forEach { t ->
             NavigationBarItem(
                 selected = t == selected, onClick = { onSelect(t) },
-                icon = { Icon(t.icon, contentDescription = t.label) }, label = { Text(t.label) },
+                icon = { Icon(t.icon, contentDescription = t.label) }, label = { Text(t.label, maxLines = 1, softWrap = false) },
+                alwaysShowLabel = tabs.size <= 5,
                 modifier = Modifier.testTag(t.tag),
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Xv.Obsidian, indicatorColor = Xv.Gold, unselectedIconColor = Xv.GoldLight, unselectedTextColor = Xv.GoldLight, selectedTextColor = Xv.GoldLight),
             )
@@ -156,9 +161,9 @@ fun XvBottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
 }
 
 @Composable
-fun XvRail(selected: Tab, onSelect: (Tab) -> Unit) {
+fun XvRail(selected: Tab, tabs: List<Tab> = Tab.values().toList(), onSelect: (Tab) -> Unit) {
     NavigationRail(containerColor = Xv.RoyalBlue) {
-        Tab.values().forEach { t ->
+        tabs.forEach { t ->
             NavigationRailItem(
                 selected = t == selected, onClick = { onSelect(t) },
                 icon = { Icon(t.icon, contentDescription = t.label) }, label = { Text(t.label) },

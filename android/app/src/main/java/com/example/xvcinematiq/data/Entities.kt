@@ -119,3 +119,32 @@ data class StagedWebhookEntity(
     val status: String, // STAGED_PRIVATE, SENT, FAILED
     val responseCode: Int? = null,
 )
+
+// ---- Lil XV (v2) ----
+@Entity(tableName = "lilxv_threads")
+data class LilXvThreadEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val mode: String,
+    val summary: String = "",
+    val summarizedUpTo: Long = 0,
+    val updatedAt: Long,
+)
+
+@Entity(tableName = "lilxv_messages", indices = [androidx.room.Index("threadId")])
+data class LilXvMessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val threadId: Long,
+    val role: String,
+    val text: String,
+    val model: String? = null,
+    val reported: Boolean = false,
+    val createdAt: Long,
+)
+
+@Entity(tableName = "lilxv_pins")
+data class LilXvPinEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val createdAt: Long,
+)

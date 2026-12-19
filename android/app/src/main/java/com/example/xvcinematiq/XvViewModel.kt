@@ -12,6 +12,8 @@ import com.example.xvcinematiq.net.RenderJob
 import com.example.xvcinematiq.net.SponsoredAd
 import com.example.xvcinematiq.net.AdReview
 import com.example.xvcinematiq.net.WebhookDispatcher
+import com.example.xvcinematiq.net.LilXvApi
+import com.example.xvcinematiq.net.LilToolFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -543,6 +545,137 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
         if (tier.isPaid && tier != settings.value.tier) {
             prefs.update { it.copy(tier = tier) }
             _message.value = "License active: ${tier.displayName}."
+        }
+    }
+
+
+    // ---- Lil XV (Claude, through the XV Cinematiq API) ----
+    private val lilApi = LilXvApi()
+    val lilThreads = dao.threads().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val lilPins = dao.pins().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _lilThreadId = MutableStateFlow<Long?>(null)
+    val lilThreadId: StateFlow<Long?> = _lilThreadId
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val lilMessages: StateFlow<List<LilXvMessageEntity>> = _lilThreadId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else dao.messages(id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _lilStreaming = MutableStateFlow<String?>(null)
+    /** The reply as it streams in (null when Lil XV isn't typing). */
+    val lilStreaming: StateFlow<String?> = _lilStreaming
+    private val _lilMode = MutableStateFlow(LilMode.CONCIERGE)
+    val lilMode: StateFlow<LilMode> = _lilMode
+    private val _lilDepth = MutableStateFlow(LilDepth.BALANCED)
+    val lilDepth: StateFlow<LilDepth> = _lilDepth
+    private val _lilOwnerModel = MutableStateFlow<String?>(null)
+    val lilOwnerModel: StateFlow<String?> = _lilOwnerModel
+    private val _lilRemaining = MutableStateFlow<Int?>(null)
+    val lilRemaining: StateFlow<Int?> = _lilRemaining
+    private val _lilTool = MutableStateFlow<Pair<String, String>?>(null)
+    /** Last studio tool result: (tool label, readable text). */
+    val lilToolResult: StateFlow<Pair<String, String>?> = _lilTool
+    private val _lilToolBusy = MutableStateFlow(false)
+    val lilToolBusy: StateFlow<Boolean> = _lilToolBusy
+    private var lastMemoryFingerprint = ""
+
+    fun setLilMode(m: LilMode) { _lilMode.value = m }
+    fun setLilDepth(d: LilDepth) { _lilDepth.value = d }
+    fun setLilOwnerModel(m: String?) { _lilOwnerModel.value = m }
+    fun openLilThread(id: Long?) { _lilThreadId.value = id }
+    fun newLilThread() { _lilThreadId.value = null }
+
+    private fun lilOwnerKey(): String? = if (_ownerUnlocked.value) settings.value.ownerApiKey.takeIf { it.isNotBlank() } else null
+
+    fun deleteLilThread(id: Long) = viewModelScope.launch {
+        dao.deleteMessages(id); dao.deleteThread(id)
+        if (_lilThreadId.value == id) _lilThreadId.value = null
+    }
+
+    fun sendToLil(text: String) = viewModelScope.launch {
+        val clean = text.trim()
+        if (clean.isEmpty() || _lilStreaming.value != null) return@launch
+        val token = deviceToken() ?: return@launch
+        val now = nowMs()
+        val threadId = _lilThreadId.value ?: dao.insertThread(
+            LilXvThreadEntity(title = LilXv.titleFrom(clean), mode = _lilMode.value.name, updatedAt = now),
+        ).also { _lilThreadId.value = it }
+        dao.insertMessage(LilXvMessageEntity(threadId = threadId, role = "user", text = clean, createdAt = now))
+        val thread = dao.thread(threadId) ?: return@launch
+        val turns = dao.messagesNow(threadId).map { LilTurn(it.id, it.role, it.text) }
+        val pins = dao.pinsNow().map { it.text }
+        val body = LilXv.chatBody(LilXv.window(turns, thread.summarizedUpTo), _lilMode.value, _lilDepth.value, pins, thread.summary,
+            if (_ownerUnlocked.value) _lilOwnerModel.value else null)
+        _lilStreaming.value = ""
+        val reply = StringBuilder()
+        var model: String? = null
+        var error: String? = null
+        withContext(Dispatchers.IO) {
+            lilApi.chat(token, lilOwnerKey(), body) { ev ->
+                when (ev) {
+                    is LilEvent.Text -> { reply.append(ev.text); _lilStreaming.value = reply.toString() }
+                    is LilEvent.Done -> { model = ev.model; _lilRemaining.value = ev.remainingToday }
+                    is LilEvent.Error -> error = ev.message
+                }
+            }
+        }
+        _lilStreaming.value = null
+        if (reply.isNotBlank()) {
+            dao.insertMessage(LilXvMessageEntity(threadId = threadId, role = "assistant", text = reply.toString(), model = model, createdAt = nowMs()))
+        }
+        error?.let { _message.value = it }
+        dao.updateThread(thread.copy(updatedAt = nowMs()))
+        foldOldTurns(token, threadId)
+    }
+
+    /** Long threads stay cheap: older turns are folded into a short summary once a thread passes the threshold. */
+    private suspend fun foldOldTurns(token: String, threadId: Long) {
+        val thread = dao.thread(threadId) ?: return
+        val turns = dao.messagesNow(threadId).map { LilTurn(it.id, it.role, it.text) }
+        val fold = LilXv.turnsToSummarize(turns, thread.summarizedUpTo)
+        if (fold.isEmpty()) return
+        val r = withContext(Dispatchers.IO) { lilApi.summarize(token, lilOwnerKey(), thread.summary, fold.map { it.role to it.text }) }
+        if (r is ApiResult.Ok) dao.updateThread(thread.copy(summary = r.value, summarizedUpTo = fold.last().id, updatedAt = nowMs()))
+    }
+
+    fun reportLilReply(message: LilXvMessageEntity, reason: String, note: String) = viewModelScope.launch {
+        val token = deviceToken() ?: return@launch
+        when (val r = withContext(Dispatchers.IO) { lilApi.report(token, reason, message.text, note) }) {
+            is ApiResult.Ok -> { dao.updateMessage(message.copy(reported = true)); _message.value = r.value }
+            is ApiResult.Err -> _message.value = r.message
+        }
+    }
+
+    fun pinToLil(text: String) = viewModelScope.launch {
+        val pin = LilXv.cleanPin(text) ?: return@launch
+        if (dao.pinsNow().size >= 30) { _message.value = "Lil XV remembers up to 30 things. Remove one first."; return@launch }
+        dao.insertPin(LilXvPinEntity(text = pin, createdAt = nowMs()))
+        _message.value = "Lil XV will remember that."
+        syncLilMemory()
+    }
+
+    fun unpinFromLil(id: Long) = viewModelScope.launch { dao.deletePin(id); syncLilMemory() }
+
+    /** Saves memory to the server only when it actually changed. */
+    private suspend fun syncLilMemory() {
+        val pins = dao.pinsNow().map { it.text }
+        val fp = LilXv.memoryFingerprint(pins, "")
+        if (fp == lastMemoryFingerprint) return
+        val token = deviceToken() ?: return
+        if (withContext(Dispatchers.IO) { lilApi.saveMemory(token, pins, "") } is ApiResult.Ok) lastMemoryFingerprint = fp
+    }
+
+    fun runLilTool(tool: LilTool, main: String, extra: Map<String, String> = emptyMap()) = viewModelScope.launch {
+        if (_lilToolBusy.value) return@launch
+        if (main.trim().length < 5) { _message.value = "Tell Lil XV a bit more first."; return@launch }
+        val token = deviceToken() ?: return@launch
+        _lilToolBusy.value = true
+        val input = org.json.JSONObject().put(tool.mainField, main.trim())
+        extra.forEach { (k, v) -> if (v.isNotBlank()) input.put(k, v.trim()) }
+        if (tool == LilTool.CAPTIONS) input.put("ai_made", true)
+        val r = withContext(Dispatchers.IO) { lilApi.tool(token, lilOwnerKey(), tool.endpoint, input) }
+        _lilToolBusy.value = false
+        when (r) {
+            is ApiResult.Ok -> _lilTool.value = tool.label to LilToolFormat.readable(r.value)
+            is ApiResult.Err -> _message.value = r.message
         }
     }
 

@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.xvcinematiq.ui.Xv
 import com.example.xvcinematiq.ui.XvTheme
+import com.example.xvcinematiq.ui.LilXvScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -53,5 +54,6 @@ class ScreenshotTest {
     @Test fun forge() = shoot("3_forge") { ForgeScreen(it) }
     @Test fun checkout() = shoot("4_checkout") { CheckoutScreen(it) }
     @Test fun treasury() = shoot("5_treasury") { TreasuryScreen(it) }
+    @Test fun lilXv() = shoot("7_lil_xv") { LilXvScreen(it) }
     @Test fun render() = shoot("6_render") { RenderStudio(it, com.example.xvcinematiq.domain.LicenseTier.LITE_FREE) }
 }
