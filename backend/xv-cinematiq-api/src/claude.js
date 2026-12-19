@@ -10,7 +10,9 @@ const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 
 function client(env) {
-  return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2 });
+  // This SDK release sends `apiKey` as an Authorization Bearer token; the Messages API
+  // expects a Console key in `x-api-key`, so send it there explicitly.
+  return new Anthropic({ apiKey: null, authToken: null, defaultHeaders: { "x-api-key": String(env.ANTHROPIC_API_KEY ?? "").trim() }, maxRetries: 2 });
 }
 
 function keyMissing(env) {
@@ -155,6 +157,11 @@ export async function adminAi(env, url) {
 /** POST /v1/admin/ai/check: owner-only live test that the Anthropic key works. */
 export async function adminCheck(env) {
   if (keyMissing(env)) return json({ ok: false, error: "ANTHROPIC_API_KEY is not set." });
+  const raw = String(env.ANTHROPIC_API_KEY);
+  const shape = { key_type: raw.trim().slice(0, 10), length: raw.length, has_whitespace: raw !== raw.trim() };
+  if (!raw.trim().startsWith("sk-ant-api")) {
+    return json({ ok: false, ...shape, error: "This isn't a Claude API key. Create one at console.anthropic.com under API Keys; it starts with sk-ant-api." });
+  }
   try {
     const msg = await client(env).messages.create({ model: "claude-haiku-5-5", max_tokens: 1024, output_config: { effort: "low" }, messages: [{ role: "user", content: "Reply with: Lil XV online" }] });
     const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
