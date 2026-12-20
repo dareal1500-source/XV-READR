@@ -6,6 +6,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import com.example.xvcinematiq.domain.MusicTrack
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -44,7 +45,7 @@ sealed interface ApiResult<out T> {
     data class Err(val message: String, val code: Int? = null) : ApiResult<Nothing>
 }
 
-/** Stock choices customers can render with. The owner's own clone is never offered here. */
+/** Stock choices customers can render with. The owner's own voice clone and avatars are never offered here. */
 object RenderCatalog {
     data class Choice(val id: String, val name: String)
     val VOICES = listOf(
@@ -55,10 +56,8 @@ object RenderCatalog {
         Choice("JBFqnCBsd6RMkjVDRZzb", "George"),
         Choice("SAz9YHcvj6GT2YYXdXww", "River"),
     )
-    val AVATARS = listOf(
-        Choice("6b435879784e41fcbdcb8c036234fef9", "XV Host A"),
-        Choice("532f14972001496b817a866b713be7a0", "XV Host B"),
-    )
+    /** Customer avatars come from the server catalog (picked by the owner); none are built in. */
+    val AVATARS: List<Choice> = emptyList()
 }
 
 /**
@@ -133,6 +132,21 @@ class CinematiqApi(
             (0 until arr.length()).map { parseJob(arr.getJSONObject(it)) }
         }
 
+    /** The Mi$ta1500 playlist the owner manages in the admin console. Only https songs are kept. */
+    fun music(): ApiResult<List<MusicTrack>> =
+        call(Request.Builder().url("$baseUrl/v1/music").get().build(), ::parseMusic)
+
+    /** Stock avatars customers may render with (the owner picks them; never the owner's own). */
+    fun avatars(): ApiResult<List<RenderCatalog.Choice>> =
+        call(Request.Builder().url("$baseUrl/v1/catalog").get().build()) { o ->
+            val arr = o.optJSONArray("avatars") ?: JSONArray()
+            (0 until arr.length()).mapNotNull { i ->
+                val a = arr.optJSONObject(i) ?: return@mapNotNull null
+                val id = a.optString("id"); val name = a.optString("name")
+                if (id.isBlank() || name.isBlank()) null else RenderCatalog.Choice(id, name)
+            }
+        }
+
     private fun <T> call(request: Request, parse: (JSONObject) -> T): ApiResult<T> = try {
         client.newCall(request).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
@@ -152,6 +166,17 @@ class CinematiqApi(
         const val ANNEX_URL = "$BASE_URL/annex"
         const val ADVERTISE_URL = "$BASE_URL/advertise"
         private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        fun parseMusic(o: JSONObject): List<MusicTrack> {
+            val arr = o.optJSONArray("tracks") ?: JSONArray()
+            return (0 until arr.length()).mapNotNull { i ->
+                val t = arr.optJSONObject(i) ?: return@mapNotNull null
+                val url = t.optString("url")
+                val title = t.optString("title").trim()
+                if (!url.startsWith("https://") || title.isEmpty()) null
+                else MusicTrack(t.optLong("id"), title.take(100), t.optString("artist", "Mi\$ta1500").ifBlank { "Mi\$ta1500" }, url)
+            }
+        }
 
         fun parseJob(o: JSONObject) = RenderJob(
             jobId = o.getString("job_id"),

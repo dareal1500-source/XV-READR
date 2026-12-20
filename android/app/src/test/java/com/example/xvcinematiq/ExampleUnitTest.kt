@@ -208,10 +208,50 @@ class ExampleUnitTest {
     // ---- Mi$ta1500 player ----
     @Test fun mistaPlayerLockedOnForLiteAndMuteReallyPausesOnPaid() {
         val lite = Mista1500Player(LicenseTier.LITE_FREE)
-        assertTrue(lite.toggleMute().isPlaying)
+        assertTrue(lite.toggleMute().wantsSound)
+        // Even a muted flag saved on the phone can't silence Lite.
+        assertTrue(Mista1500Player(LicenseTier.LITE_FREE, isUserMuted = true).wantsSound)
         val paid = Mista1500Player(LicenseTier.CREATOR_SUPREME_500).toggleMute()
-        assertFalse(paid.isPlaying)
-        assertEquals(5, Mista1500Player.ROTATION.size)
-        assertTrue(Mista1500Player.ROTATION.all { it.startsWith("Mi\$ta1500") })
+        assertFalse(paid.wantsSound)
+        assertFalse(paid.shouldPlay(foreground = true, playlistSize = 3))
+        assertTrue(paid.toggleMute().shouldPlay(foreground = true, playlistSize = 3))
+    }
+
+    @Test fun mistaPlayerOnlyPlaysOnScreenWithSongs() {
+        val p = Mista1500Player(LicenseTier.LITE_FREE)
+        assertFalse(p.shouldPlay(foreground = false, playlistSize = 3))
+        assertFalse(p.shouldPlay(foreground = true, playlistSize = 0))
+        assertTrue(p.shouldPlay(foreground = true, playlistSize = 1))
+    }
+
+    @Test fun mistaPlayerWalksThePlaylistAndStaysInRange() {
+        val p = Mista1500Player(LicenseTier.LITE_FREE, currentTrackIndex = 7)
+        assertEquals(1, p.indexIn(3))
+        assertEquals(2, p.next(3).currentTrackIndex)
+        assertEquals(0, p.next(3).next(3).currentTrackIndex)
+        assertEquals(0, p.next(1).currentTrackIndex)
+        val r = java.util.Random(1)
+        repeat(20) { val s = p.shuffle(4, r); assertTrue(s.currentTrackIndex in 0..3); assertTrue(s.currentTrackIndex != p.indexIn(4)) }
+    }
+
+    @Test fun mistaPillNeverClaimsMusicWithoutSongs() {
+        val p = Mista1500Player(LicenseTier.LITE_FREE)
+        val t = MusicTrack(1, "Walk Alone", "Mi\$ta1500", "https://xv-media.xvindustries.workers.dev/m/a.mp3")
+        assertEquals("Mi\$ta1500 • No songs added yet", p.pillLabel(AudioPhase.NO_TRACKS, null))
+        assertEquals("♪ Walk Alone • Lite", p.pillLabel(AudioPhase.PLAYING, t))
+        assertEquals("♪ Walk Alone", Mista1500Player(LicenseTier.ENTERPRISE_2500).pillLabel(AudioPhase.PLAYING, t))
+        assertEquals("Mi\$ta1500 • Can't reach the music", p.pillLabel(AudioPhase.ERROR, null))
+    }
+
+    @Test fun musicPlaylistKeepsOnlyHttpsSongs() {
+        val o = org.json.JSONObject("""{"tracks":[{"id":1,"title":"Walk Alone","artist":"Mi${'$'}ta1500","url":"https://xv-media.xvindustries.workers.dev/m/a.mp3"},{"id":2,"title":"Bad","url":"http://x/a.mp3"},{"id":3,"title":"","url":"https://x/b.mp3"}]}""")
+        val list = com.example.xvcinematiq.net.CinematiqApi.parseMusic(o)
+        assertEquals(1, list.size)
+        assertEquals("Walk Alone", list[0].title)
+    }
+
+    @Test fun appShipsNoBuiltInPresenters() {
+        // Customer presenters come from the server; Marc's own avatars are never built in.
+        assertTrue(com.example.xvcinematiq.net.RenderCatalog.AVATARS.isEmpty())
     }
 }

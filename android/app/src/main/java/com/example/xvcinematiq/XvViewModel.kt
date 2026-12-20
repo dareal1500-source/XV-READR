@@ -15,6 +15,8 @@ import com.example.xvcinematiq.net.WebhookDispatcher
 import com.example.xvcinematiq.net.LilXvApi
 import com.example.xvcinematiq.net.LilToolFormat
 import com.example.xvcinematiq.net.LaunchStats
+import com.example.xvcinematiq.net.RenderCatalog
+import com.example.xvcinematiq.audio.MistaAudio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -514,17 +516,98 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
         _message.value = if (k.isEmpty()) "Owner API key removed." else "Owner API key saved on this phone."
     }
 
-    // ---- Mi$ta1500 ----
+    // ---- Mi$ta1500 (real audio: the server playlist streamed with MediaPlayer) ----
+    private val _playlist = MutableStateFlow<List<MusicTrack>>(emptyList())
+    val playlist: StateFlow<List<MusicTrack>> = _playlist
+    private val _audioPhase = MutableStateFlow(AudioPhase.LOADING)
+    val audioPhase: StateFlow<AudioPhase> = _audioPhase
+    private var foreground = false
+    private var playlistLoadedAt = 0L
+    private var failedInARow = 0
+    private val audio by lazy {
+        MistaAudio(
+            getApplication(),
+            onPhase = { _audioPhase.value = it },
+            onTrackEnded = { failedInARow = 0; advanceTrack() },
+            onTrackFailed = {
+                failedInARow++
+                if (failedInARow >= _playlist.value.size.coerceAtLeast(1)) _audioPhase.value = AudioPhase.ERROR else advanceTrack()
+            },
+        )
+    }
+
+    private fun mista() = settings.value.let { Mista1500Player(it.tier, it.mistaMuted, it.mistaTrack) }
+
+    /** The song the pill shows (null when the playlist is empty). */
+    fun currentTrack(): MusicTrack? = _playlist.value.let { list -> list.getOrNull(mista().indexIn(list.size)) }
+
+    /** MainActivity calls this from onStart/onStop: music plays only while the app is on screen. */
+    fun setForeground(on: Boolean) {
+        foreground = on
+        if (on && System.currentTimeMillis() - playlistLoadedAt > 10 * 60_000) loadPlaylist() else applyAudio()
+    }
+
+    fun loadPlaylist() = viewModelScope.launch {
+        if (_playlist.value.isEmpty()) _audioPhase.value = AudioPhase.LOADING
+        when (val r = withContext(Dispatchers.IO) { api.music() }) {
+            is ApiResult.Ok -> {
+                playlistLoadedAt = System.currentTimeMillis()
+                failedInARow = 0
+                _playlist.value = r.value
+                if (r.value.isEmpty()) audio.pause(AudioPhase.NO_TRACKS)
+            }
+            is ApiResult.Err -> if (_playlist.value.isEmpty()) _audioPhase.value = AudioPhase.ERROR
+        }
+        applyAudio()
+    }
+
+    /** Starts or pauses the speaker to match the rules (foreground, mute, tier, playlist). */
+    private fun applyAudio() {
+        val list = _playlist.value
+        val p = mista()
+        when {
+            list.isEmpty() -> if (_audioPhase.value != AudioPhase.LOADING && _audioPhase.value != AudioPhase.ERROR) _audioPhase.value = AudioPhase.NO_TRACKS
+            !p.wantsSound -> audio.pause(AudioPhase.PAUSED_BY_USER)
+            !foreground -> audio.pause(AudioPhase.PAUSED_BACKGROUND)
+            else -> audio.play(list[p.indexIn(list.size)])
+        }
+    }
+
+    private fun advanceTrack() = viewModelScope.launch {
+        val size = _playlist.value.size
+        prefs.update { it.copy(mistaTrack = Mista1500Player(it.tier, it.mistaMuted, it.mistaTrack).next(size).currentTrackIndex) }
+    }
+
+    init {
+        // Re-check the speaker whenever the tier, mute switch or current song changes.
+        viewModelScope.launch {
+            settings.map { Triple(it.tier, it.mistaMuted, it.mistaTrack) }.distinctUntilChanged().drop(1).collect { applyAudio() }
+        }
+    }
+
+    override fun onCleared() {
+        audio.release()
+        super.onCleared()
+    }
+
     fun toggleMistaMute() = viewModelScope.launch {
         val s = settings.value
-        val p = Mista1500Player(s.tier, s.mistaMuted, s.mistaTrack).toggleMute()
-        prefs.update { it.copy(mistaMuted = p.isUserMuted) }
-        if (!s.tier.isPaid) _message.value = "Mi\$ta1500 stays on in Lite. Upgrade to mute."
+        if (!s.tier.isPaid) { _message.value = "Mi\$ta1500 stays on in Lite. Upgrade to mute."; return@launch }
+        prefs.update { it.copy(mistaMuted = Mista1500Player(it.tier, it.mistaMuted, it.mistaTrack).toggleMute().isUserMuted) }
     }
 
     fun nextMistaTrack() = viewModelScope.launch {
-        val s = settings.value
-        prefs.update { it.copy(mistaTrack = Mista1500Player(s.tier, s.mistaMuted, s.mistaTrack).next().currentTrackIndex) }
+        val size = _playlist.value.size
+        if (size == 0) { loadPlaylist(); return@launch }
+        failedInARow = 0
+        prefs.update { it.copy(mistaTrack = Mista1500Player(it.tier, it.mistaMuted, it.mistaTrack).shuffle(size).currentTrackIndex) }
+    }
+
+    // ---- Customer presenters (stock avatars picked by the owner on the server) ----
+    private val _stockAvatars = MutableStateFlow<List<RenderCatalog.Choice>>(emptyList())
+    val stockAvatars: StateFlow<List<RenderCatalog.Choice>> = _stockAvatars
+    fun loadStockAvatars() = viewModelScope.launch {
+        (withContext(Dispatchers.IO) { api.avatars() } as? ApiResult.Ok)?.let { _stockAvatars.value = it.value }
     }
 
     fun portalUrl(tier: LicenseTier = settings.value.tier): String = PortalAnnex.checkoutUrl(settings.value.portalBaseUrl, tier,

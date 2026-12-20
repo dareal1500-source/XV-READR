@@ -45,10 +45,20 @@ class CinematiqApiTest {
 
     @Test fun customerRenderNeverSendsOwnerKey() {
         val s = server(202 to """{"job_id":"job_2","title":"Ep","status":"queued","created_at":1}""")
-        CinematiqApi(s.url("").toString().trimEnd('/')).createRender("tok", "Ep", "Hello world script", RenderCatalog.VOICES[1].id, RenderCatalog.AVATARS[0].id)
+        CinematiqApi(s.url("").toString().trimEnd('/')).createRender("tok", "Ep", "Hello world script", RenderCatalog.VOICES[1].id, "Abigail_expressive_2024112501")
         val req = s.takeRequest()
         assertNull(req.getHeader("X-Owner-Key"))
-        assertEquals(RenderCatalog.VOICES[1].id, JSONObject(req.body.readUtf8()).getString("voice_id"))
+        val body = JSONObject(req.body.readUtf8())
+        assertEquals(RenderCatalog.VOICES[1].id, body.getString("voice_id"))
+        assertEquals("Abigail_expressive_2024112501", body.getString("avatar_id"))
+        s.shutdown()
+    }
+
+    @Test fun stockAvatarsComeFromTheServerCatalog() {
+        val s = server(200 to """{"voices":[],"avatars":[{"id":"Abigail_expressive_2024112501","name":"Abigail"},{"id":"","name":"skip"}]}""")
+        val r = CinematiqApi(s.url("").toString().trimEnd('/')).avatars()
+        assertTrue(r is ApiResult.Ok)
+        assertEquals(listOf(RenderCatalog.Choice("Abigail_expressive_2024112501", "Abigail")), (r as ApiResult.Ok).value)
         s.shutdown()
     }
 

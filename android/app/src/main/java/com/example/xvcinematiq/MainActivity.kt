@@ -55,6 +55,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { XvTheme { XvRoot(vm) } }
     }
+
+    // Mi$ta1500 plays only while the app is on screen.
+    override fun onStart() { super.onStart(); vm.setForeground(true) }
+    override fun onStop() { vm.setForeground(false); super.onStop() }
 }
 
 @Composable
@@ -186,6 +190,9 @@ fun StatusPill(vm: XvViewModel, modifier: Modifier = Modifier) {
     val countdown by vm.restoreCountdown.collectAsStateWithLifecycle()
     val episodes by vm.episodes.collectAsStateWithLifecycle()
     val player = Mista1500Player(s.tier, s.mistaMuted, s.mistaTrack)
+    val phase by vm.audioPhase.collectAsStateWithLifecycle()
+    val playlist by vm.playlist.collectAsStateWithLifecycle()
+    val track = playlist.getOrNull(player.indexIn(playlist.size))
     Column(
         modifier.background(Xv.RoyalBlue.copy(alpha = 0.92f), RoundedCornerShape(16.dp)).padding(10.dp),
         horizontalAlignment = Alignment.End,
@@ -202,10 +209,12 @@ fun StatusPill(vm: XvViewModel, modifier: Modifier = Modifier) {
             Modifier.heightIn(min = 48.dp).clickable { vm.toggleMistaMute() }.testTag("mista_pill"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(if (player.isPlaying) Icons.Filled.MusicNote else Icons.Filled.MusicOff, contentDescription = "Toggle Mi\$ta1500 audio", tint = Xv.Gold)
-            Text(player.pillLabel, color = Xv.GoldLight, fontSize = 12.sp)
+            Icon(if (phase == AudioPhase.PLAYING || phase == AudioPhase.BUFFERING) Icons.Filled.MusicNote else Icons.Filled.MusicOff,
+                contentDescription = if (s.tier.isPaid) "Play or pause Mi\$ta1500 music" else "Mi\$ta1500 music", tint = Xv.Gold)
+            Text(player.pillLabel(phase, track), color = Xv.GoldLight, fontSize = 12.sp, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 190.dp))
             IconButton(onClick = vm::nextMistaTrack, modifier = Modifier.testTag("mista_next")) {
-                Icon(Icons.Filled.Shuffle, contentDescription = "Shuffle next Mi\$ta1500 track", tint = Xv.Gold)
+                Icon(Icons.Filled.Shuffle, contentDescription = "Play a different Mi\$ta1500 song", tint = Xv.Gold)
             }
         }
     }

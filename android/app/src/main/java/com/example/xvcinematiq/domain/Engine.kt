@@ -73,37 +73,53 @@ class MemoryHeartbeat(startEpochSec: Long) {
     }
 }
 
-/** Mi$ta1500 artist-locked player. Lite: always on. Paid: may mute, and muting really pauses playback. */
+/** One Mi$ta1500 song from the server playlist (the owner manages it in the admin console). */
+data class MusicTrack(val id: Long, val title: String, val artist: String, val url: String)
+
+/** What the speaker is really doing, so the pill never claims music is playing when it isn't. */
+enum class AudioPhase { LOADING, NO_TRACKS, BUFFERING, PLAYING, PAUSED_BY_USER, PAUSED_BACKGROUND, ERROR }
+
+/**
+ * Mi$ta1500 artist-locked player rules. Lite: always on. Paid: may mute, and muting really pauses playback.
+ * The songs come from the server playlist; nothing is hard-coded.
+ */
 data class Mista1500Player(
     val tier: LicenseTier,
     val isUserMuted: Boolean = false,
     val currentTrackIndex: Int = 0,
 ) {
     val artistLocked = "Mi\$ta1500"
-    val isPlaying: Boolean get() = !isUserMuted
-    val pillLabel: String get() = when {
-        !tier.isPaid -> "Mi\$ta1500 • Locked ON"
-        isUserMuted -> "Mi\$ta1500 • Paused"
-        else -> "Mi\$ta1500 • Playing"
-    }
+    /** Lite can't mute, whatever is saved on the phone. */
+    val wantsSound: Boolean get() = !tier.isPaid || !isUserMuted
 
     fun toggleMute(): Mista1500Player = if (tier.isPaid) copy(isUserMuted = !isUserMuted) else copy(isUserMuted = false)
 
-    fun next(random: java.util.Random = java.util.Random()): Mista1500Player {
-        if (ROTATION.size < 2) return this
+    /** Index of the song to play, kept inside the playlist. */
+    fun indexIn(size: Int): Int = if (size <= 0) 0 else Math.floorMod(currentTrackIndex, size)
+
+    /** Next song in playlist order (wraps around). */
+    fun next(size: Int): Mista1500Player = if (size <= 1) copy(currentTrackIndex = 0) else copy(currentTrackIndex = (indexIn(size) + 1) % size)
+
+    /** A different random song. */
+    fun shuffle(size: Int, random: java.util.Random = java.util.Random()): Mista1500Player {
+        if (size < 2) return copy(currentTrackIndex = 0)
+        val now = indexIn(size)
         var i: Int
-        do { i = random.nextInt(ROTATION.size) } while (i == currentTrackIndex)
+        do { i = random.nextInt(size) } while (i == now)
         return copy(currentTrackIndex = i)
     }
 
-    companion object {
-        val ROTATION = listOf(
-            "Mi\$ta1500 — One Nite Only (Smooth Southern Trap Mix)",
-            "Mi\$ta1500 — Deep Deuce Gold (Instrumental & Master)",
-            "Mi\$ta1500 — Royal Blue & Gold (XV Anthem)",
-            "Mi\$ta1500 — Heavy Steppin (Elephant Trunk Mix)",
-            "Mi\$ta1500 — Empire Mode (Slow Burn Edition)",
-        )
+    /** Should the speaker be on right now? */
+    fun shouldPlay(foreground: Boolean, playlistSize: Int): Boolean = foreground && wantsSound && playlistSize > 0
+
+    fun pillLabel(phase: AudioPhase, track: MusicTrack?): String = when (phase) {
+        AudioPhase.LOADING -> "Mi\$ta1500 • Loading songs…"
+        AudioPhase.NO_TRACKS -> "Mi\$ta1500 • No songs added yet"
+        AudioPhase.BUFFERING -> "Mi\$ta1500 • Starting ${track?.title ?: ""}".trimEnd()
+        AudioPhase.PLAYING -> "♪ ${track?.title ?: artistLocked}" + if (!tier.isPaid) " • Lite" else ""
+        AudioPhase.PAUSED_BY_USER -> "Mi\$ta1500 • Paused"
+        AudioPhase.PAUSED_BACKGROUND -> "Mi\$ta1500 • Paused"
+        AudioPhase.ERROR -> "Mi\$ta1500 • Can't reach the music"
     }
 }
 

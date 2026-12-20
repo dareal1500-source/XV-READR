@@ -43,12 +43,14 @@ fun RenderStudio(vm: XvViewModel, tier: LicenseTier) {
     var title by rememberSaveable { mutableStateOf("") }
     var script by rememberSaveable { mutableStateOf("") }
     var voice by rememberSaveable { mutableStateOf(RenderCatalog.VOICES.first().id) }
-    var avatar by rememberSaveable { mutableStateOf(RenderCatalog.AVATARS.first().id) }
+    val stockAvatars by vm.stockAvatars.collectAsStateWithLifecycle()
+    var avatar by rememberSaveable { mutableStateOf("") }
     var useMine by rememberSaveable { mutableStateOf(true) }
     val limit = renderCharLimit(tier, isOwner)
     val open = isOwner || s.isPublicReleaseEnabled || ReleaseState.isLaunched()
 
-    LaunchedEffect(Unit) { vm.refreshRenders() }
+    LaunchedEffect(Unit) { vm.refreshRenders(); vm.loadStockAvatars() }
+    LaunchedEffect(stockAvatars) { if (stockAvatars.none { it.id == avatar }) avatar = stockAvatars.firstOrNull()?.id ?: "" }
 
     GlassCard(title = "XV DYNO Cloud Render") {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -79,15 +81,16 @@ fun RenderStudio(vm: XvViewModel, tier: LicenseTier) {
                 }
             }
             Label("Presenter")
+            if (stockAvatars.isEmpty()) Label("Presenters are being set up. Check back soon.", Xv.GoldLight)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RenderCatalog.AVATARS.forEach { a ->
+                stockAvatars.forEach { a ->
                     FilterChip(selected = avatar == a.id, onClick = { avatar = a.id }, label = { Text(a.name, fontSize = 12.sp) },
                         modifier = Modifier.heightIn(min = 48.dp).testTag("render_avatar_${a.id.take(6)}"))
                 }
             }
         }
         GoldButton(if (busy) "Sending…" else "Render video", "render_submit", Modifier.fillMaxWidth(), enabled = open && !busy) {
-            vm.submitRender(title, script, voice, avatar, useOwnerLikeness = isOwner && useMine)
+            vm.submitRender(title, script, voice, avatar.ifBlank { null }, useOwnerLikeness = isOwner && useMine)
         }
         Label("Videos are labeled as made with AI when posted. Only use your own words and likeness.")
     }
