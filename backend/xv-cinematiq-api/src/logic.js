@@ -16,17 +16,39 @@ export const STOCK_VOICES = [
   { id: "SAz9YHcvj6GT2YYXdXww", name: "River (neutral)" },
 ];
 
-// Stock HeyGen avatars customers may pick.
-export const STOCK_AVATARS = [
-  { id: "6b435879784e41fcbdcb8c036234fef9", name: "XV Host A" },
-  { id: "532f14972001496b817a866b713be7a0", name: "XV Host B" },
+// Marc's own HeyGen avatars (MISTA1500, Northside 1500, DA ONE5). Owner renders only, and only
+// with Marc's own voice clone. They can never be offered to customers.
+export const MARC_AVATARS = [
+  "6b435879784e41fcbdcb8c036234fef9",
+  "532f14972001496b817a866b713be7a0",
+  "c97bea51ec034a28a7ac347f83996373",
 ];
+
+// Customer avatars are HeyGen stock avatars the owner picks in the admin console (saved in D1).
+// None are built in, so a customer can never be handed one of Marc's avatars by default.
+export const STOCK_AVATARS = [];
+
+/** Cleans the owner's stock-avatar list: at most 12, valid IDs, never one of Marc's avatars. */
+export function validateStockAvatars(list) {
+  if (!Array.isArray(list)) return { ok: false, error: "Send avatars as a list." };
+  if (list.length > 12) return { ok: false, error: "Pick at most 12 stock avatars." };
+  const out = [];
+  for (const a of list) {
+    const id = String(a?.id ?? "");
+    const name = String(a?.name ?? "").trim().slice(0, 40);
+    const type = a?.type === "talking_photo" ? "talking_photo" : "avatar";
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(id) || !name) return { ok: false, error: "Each avatar needs an ID and a name." };
+    if (MARC_AVATARS.includes(id)) return { ok: false, error: "Marc's own avatars can't be stock avatars." };
+    if (!out.some((x) => x.id === id)) out.push({ id, name, type });
+  }
+  return { ok: true, avatars: out };
+}
 
 // Owner defaults: Marc's own HeyGen avatar and ElevenLabs voice clone (owner renders only).
 export const OWNER_AVATAR = "c97bea51ec034a28a7ac347f83996373";
 export const OWNER_VOICE = "yEf9bHTYZwVmU2tKh8yS";
 
-const ID_RE = /^[A-Za-z0-9]{8,64}$/;
+const ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
 
 export function isLaunched(launchDate, now = new Date()) {
   // Launch is midnight US Central (UTC-6) on the launch date.
@@ -39,7 +61,7 @@ export function utcDay(now = new Date()) {
 }
 
 /** Validates a render request. Returns { ok, error?, job? } with clean fields. */
-export function validateRender(body, { tier, isOwner }) {
+export function validateRender(body, { tier, isOwner, stockAvatars = STOCK_AVATARS }) {
   if (!body || typeof body !== "object") return { ok: false, error: "Send JSON." };
   const title = String(body.title ?? "").trim().replace(/\s+/g, " ");
   const script = String(body.script ?? "").trim();
@@ -52,16 +74,25 @@ export function validateRender(body, { tier, isOwner }) {
   let voice = body.voice_id ? String(body.voice_id) : "";
   let avatar = body.avatar_id ? String(body.avatar_id) : "";
   if ((voice && !ID_RE.test(voice)) || (avatar && !ID_RE.test(avatar))) return { ok: false, error: "Bad voice or avatar ID." };
+  let avatarType = "avatar";
   if (isOwner) {
-    voice ||= OWNER_VOICE;
     avatar ||= OWNER_AVATAR;
+    voice ||= MARC_AVATARS.includes(avatar) ? OWNER_VOICE : STOCK_VOICES[0].id;
+    if (MARC_AVATARS.includes(avatar) && voice !== OWNER_VOICE) {
+      return { ok: false, error: "Your own avatars only speak with your own voice clone." };
+    }
+    avatarType = stockAvatars.find((a) => a.id === avatar)?.type ?? "avatar";
   } else {
+    const usable = stockAvatars.filter((a) => !MARC_AVATARS.includes(a.id));
+    if (!usable.length) return { ok: false, error: "Stock avatars are still being set up. Try again soon." };
     voice ||= STOCK_VOICES[0].id;
-    avatar ||= STOCK_AVATARS[0].id;
+    avatar ||= usable[0].id;
     if (!STOCK_VOICES.some((v) => v.id === voice)) return { ok: false, error: "Pick one of the stock voices." };
-    if (!STOCK_AVATARS.some((a) => a.id === avatar)) return { ok: false, error: "Pick one of the stock avatars." };
+    const pick = usable.find((a) => a.id === avatar);
+    if (!pick) return { ok: false, error: "Pick one of the stock avatars." };
+    avatarType = pick.type ?? "avatar";
   }
-  return { ok: true, job: { title, script, voice_id: voice, avatar_id: avatar } };
+  return { ok: true, job: { title, script, voice_id: voice, avatar_id: avatar, avatar_type: avatarType } };
 }
 
 /** Maps the Airtable Status to what the app shows. */

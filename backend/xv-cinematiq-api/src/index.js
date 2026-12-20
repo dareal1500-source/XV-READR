@@ -9,6 +9,9 @@ import {
   TIERS, STOCK_VOICES, STOCK_AVATARS, isLaunched, utcDay, validateRender, mapStatus, isFinal, isTier,
 } from "./logic.js";
 import * as lilxv from "./claude.js";
+import * as admin from "./admin.js";
+import adminHtml from "./admin.html";
+import { directRenderReady, directRender, heygenStatus, ProviderError, explain } from "./providers.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" };
@@ -94,7 +97,12 @@ async function createRender(request, env, device) {
     return err(`XV Cinematiq is in Private Stealth Mode until ${env.LAUNCH_DATE}. Renders open at launch.`, 403);
   }
   const body = await readJson(request);
-  const v = validateRender(body, { tier: device.tier, isOwner: owner });
+  return startRender(env, device, owner, body);
+}
+
+/** Validates, checks quotas and starts a render: direct (ElevenLabs + HeyGen) when both keys are set, else Make. */
+async function startRender(env, device, owner, body) {
+  const v = validateRender(body, { tier: device.tier, isOwner: owner, stockAvatars: await admin.stockAvatars(env) });
   if (!v.ok) return err(v.error, 400);
 
   const day = utcDay();
@@ -109,9 +117,24 @@ async function createRender(request, env, device) {
 
   const id = `job_${randomHex(12)}`;
   const now = Date.now();
+  const direct = directRenderReady(env);
   await env.DB.prepare(
-    "INSERT INTO jobs (id, device_id, title, status, created_at, checked_at, day, is_owner) VALUES (?, ?, ?, 'submitting', ?, ?, ?, ?)",
-  ).bind(id, device.id, v.job.title, now, now, day, owner ? 1 : 0).run();
+    "INSERT INTO jobs (id, device_id, title, status, created_at, checked_at, day, is_owner, provider) VALUES (?, ?, ?, 'submitting', ?, ?, ?, ?, ?)",
+  ).bind(id, device.id, v.job.title, now, now, day, owner ? 1 : 0, direct ? "heygen" : "make").run();
+
+  if (direct) {
+    try {
+      const videoId = await directRender(env, fetch, v.job);
+      await env.DB.prepare("UPDATE jobs SET record_id = ?, status = 'queued' WHERE id = ?").bind(videoId, id).run();
+    } catch (e) {
+      const why = e instanceof ProviderError ? explain(e.provider, e.status, e.message) : "Could not start the render.";
+      const shown = owner ? why : "Could not start the render. Try again later.";
+      await env.DB.prepare("UPDATE jobs SET status = 'failed', error = ? WHERE id = ?").bind(shown, id).run();
+      return err(shown, 502);
+    }
+    const row = await env.DB.prepare("SELECT * FROM jobs WHERE id = ?").bind(id).first();
+    return json(jobView(row), 202);
+  }
 
   try {
     const out = await callGateway(env, { action: "create", job_id: id, ...v.job });
@@ -129,7 +152,15 @@ async function getRender(env, device, jobId) {
   const row = await env.DB.prepare("SELECT * FROM jobs WHERE id = ? AND device_id = ?").bind(jobId, device.id).first();
   if (!row) return err("Not found.", 404);
   const stale = Date.now() - row.checked_at > STATUS_REFRESH_SECONDS * 1000;
-  if (row.record_id && !isFinal(row.status) && stale) {
+  if (row.record_id && !isFinal(row.status) && stale && row.provider === "heygen") {
+    try {
+      const out = await heygenStatus(env, fetch, row.record_id);
+      await env.DB.prepare("UPDATE jobs SET status = ?, video_url = ?, checked_at = ?, error = ? WHERE id = ?")
+        .bind(out.status, out.url, Date.now(), out.status === "failed" ? "The render failed. Edit the script and try again." : null, row.id).run();
+    } catch {
+      await env.DB.prepare("UPDATE jobs SET checked_at = ? WHERE id = ?").bind(Date.now(), row.id).run();
+    }
+  } else if (row.record_id && !isFinal(row.status) && stale) {
     try {
       const out = await callGateway(env, { action: "status", record_id: row.record_id });
       const status = mapStatus(out?.status);
@@ -233,6 +264,41 @@ async function adStats(request, env, adId) {
   return json(statsView(a));
 }
 
+const ADMIN_HEADERS = {
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "no-store",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+};
+
+/** Owner-only admin API (the owner key was already checked). */
+async function adminRoute(request, env, url, method, pathname) {
+  if (method === "GET" && pathname === "/v1/admin/keys") return admin.keys(env);
+  if (method === "POST" && pathname === "/v1/admin/keys/check") return admin.checkKeys(env);
+  if (method === "GET" && pathname === "/v1/admin/music") return admin.listMusic(env);
+  if (method === "POST" && pathname === "/v1/admin/music") return admin.addTrack(env, await readJson(request));
+  if (method === "POST" && pathname === "/v1/admin/music/upload") return admin.uploadTrack(request, env, url);
+  if (method === "POST" && pathname === "/v1/admin/music/order") return admin.orderTracks(env, await readJson(request));
+  const tm = pathname.match(/^\/v1\/admin\/music\/(\d{1,9})(\/toggle)?$/);
+  if (tm && method === "DELETE" && !tm[2]) return admin.deleteTrack(env, Number(tm[1]));
+  if (tm && method === "POST" && tm[2]) return admin.toggleTrack(env, Number(tm[1]));
+  if (method === "GET" && pathname === "/v1/admin/avatars") return admin.avatars(env);
+  if (method === "PUT" && pathname === "/v1/admin/avatars") return admin.saveAvatars(env, await readJson(request));
+  if (method === "GET" && pathname === "/v1/admin/renders") return admin.renders(env);
+  if (method === "POST" && pathname === "/v1/admin/renders") {
+    const device = await admin.ensureConsoleDevice(env);
+    return startRender(env, device, true, await readJson(request));
+  }
+  if (method === "GET" && pathname === "/v1/admin/devices") return admin.devices(env);
+  if (method === "GET" && pathname === "/v1/admin/social/accounts") return admin.socialAccounts(env);
+  if (method === "GET" && pathname === "/v1/admin/social/posts") return admin.socialHistory(env);
+  if (method === "POST" && pathname === "/v1/admin/social/post") return admin.socialPost(env, await readJson(request));
+  const jm = pathname.match(/^\/v1\/admin\/renders\/(job_[a-f0-9]{24})$/);
+  if (method === "GET" && jm) return getRender(env, { id: admin.OWNER_CONSOLE_DEVICE }, jm[1]);
+  return err("Not found.", 404);
+}
+
 function landing(env) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XV Cinematiq</title>
 <style>body{font-family:system-ui;background:#060A14;color:#eef;padding:24px;max-width:720px;margin:auto}h1{color:#F5D061}a{color:#F5D061}</style></head>
@@ -253,10 +319,20 @@ export default {
       return json({ ok: true, launch_date: env.LAUNCH_DATE, launched: isLaunched(env.LAUNCH_DATE) });
     }
     if (method === "GET" && pathname === "/v1/catalog") {
-      return json({ voices: STOCK_VOICES, avatars: STOCK_AVATARS, tiers: TIERS });
+      const avatars = (await admin.stockAvatars(env)).map(({ id, name }) => ({ id, name }));
+      return json({ voices: STOCK_VOICES, avatars, tiers: TIERS });
     }
     if (method === "POST" && pathname === "/v1/devices") return registerDevice(request, env);
     if (method === "POST" && pathname === "/v1/admin/tier") return setTier(request, env);
+    if (method === "GET" && pathname === "/v1/music") return admin.publicPlaylist(env);
+    if (method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
+      return new Response(adminHtml, { headers: ADMIN_HEADERS });
+    }
+    if (pathname.startsWith("/v1/admin/") && !pathname.startsWith("/v1/admin/ads") && !pathname.startsWith("/v1/admin/ai")
+      && pathname !== "/v1/admin/launch" && pathname !== "/v1/admin/tier") {
+      if (!isOwner(request, env)) return err("Owner only.", 403);
+      return adminRoute(request, env, url, method, pathname);
+    }
 
     if (method === "GET" && (pathname === "/advertise" || pathname === "/advertise/thanks")) return new Response(advertiseHtml, { headers: HTML_HEADERS });
     if (method === "GET" && pathname === "/v1/ads/packages") return json({ packages: Object.fromEntries(Object.entries(AD_PACKAGES).map(([k, p]) => [k, { impressions: p.impressions, price_usd: p.cents / 100 }])) });

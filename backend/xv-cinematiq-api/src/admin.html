@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>XV Command Center</title>
+<style>
+:root{--bg:#060A14;--panel:#0D1424;--line:#1E2A44;--text:#EEF1F8;--mute:#93A0BC;--gold:#F5D061;--gold2:#C9A227;--ok:#3DDC97;--bad:#FF6B6B;--warn:#FFB547}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+header h1{font-size:18px;margin:0;color:var(--gold);letter-spacing:.5px}
+header .sp{flex:1}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line)}
+nav button{white-space:nowrap}
+main{max-width:1100px;margin:0 auto;padding:16px}
+section{display:none}section.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px;color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+.stat b{display:block;font-size:24px;color:var(--gold)}
+.stat span{color:var(--mute);font-size:13px}
+button,.btn{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer;min-height:40px}
+button.gold{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
+button.on{border-color:var(--gold);color:var(--gold)}
+button:disabled{opacity:.5;cursor:default}
+input,textarea,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}
+textarea{min-height:90px}
+label{display:block;color:var(--mute);font-size:13px;margin:10px 0 4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+.tw{overflow-x:auto}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mute{color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;border:1px solid var(--line);font-size:12px}
+.msg{padding:10px 12px;border-radius:8px;margin:10px 0;display:none}
+.msg.show{display:block}.msg.e{background:#3a1218;color:#ffd6d6}.msg.s{background:#0f3324;color:#c9f5e1}
+.av{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.av label{margin:0;border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;color:var(--text)}
+.av img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#000}
+.av input{width:auto;margin-right:6px}
+#login{max-width:420px;margin:60px auto}
+code{background:var(--bg);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+#keys td{overflow-wrap:anywhere}
+#keys td:first-child{width:48%}
+ol li{margin:4px 0}
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h2>XV Command Center</h2>
+  <p class="mute">Owner only. Paste your Owner API key. It stays in this browser tab and is cleared when you close it.</p>
+  <label for="key">Owner API key</label>
+  <input id="key" type="password" autocomplete="off">
+  <div class="row" style="margin-top:12px"><button class="gold" id="go">Sign in</button></div>
+  <div id="lmsg" class="msg e"></div>
+</div>
+
+<div id="app" hidden>
+<header><h1>XV COMMAND CENTER</h1><span class="sp"></span><span id="phase" class="pill"></span><button id="out">Sign out</button></header>
+<nav id="tabs"></nav>
+<main>
+<div id="msg" class="msg"></div>
+
+<section id="t-overview">
+  <div class="card"><h2>Launch</h2><div class="grid" id="ov"></div></div>
+  <div class="card"><h2>Systems</h2><div class="tw"><table id="sys"></table></div></div>
+</section>
+
+<section id="t-keys">
+  <div class="card"><h2>Provider keys</h2>
+    <p class="mute">Keys are never shown here. A green check means the Worker has the secret.</p>
+    <div class="tw"><table id="keys"></table></div>
+    <div class="row" style="margin-top:12px"><button class="gold" id="kcheck">Test the keys live</button><span id="kpath" class="mute"></span></div>
+  </div>
+  <div class="card"><h2>How to add a key</h2>
+    <ol>
+      <li>Make the key on the provider's site (the "Where to get it" column).</li>
+      <li>Open dash.cloudflare.com → Workers &amp; Pages → <b>xv-cinematiq-api</b> → Settings → Variables and Secrets.</li>
+      <li>Tap <b>Add</b>, choose type <b>Secret</b>, use the exact name from the table, paste the key, and tap <b>Deploy</b>.</li>
+      <li>Come back here and tap <b>Test the keys live</b>.</li>
+    </ol>
+    <p class="mute">With both the ElevenLabs and HeyGen keys saved, renders go straight to those services. Without them, renders use the Make pipeline.</p>
+  </div>
+</section>
+
+<section id="t-music">
+  <div class="card"><h2>Mi$ta1500 playlist</h2>
+    <p class="mute">The app streams these songs in order. Turn a song off to skip it without deleting it.</p>
+    <div class="tw"><table id="tracks"></table></div>
+  </div>
+  <div class="card"><h2>Upload a song</h2>
+    <label for="mtitle">Song title</label><input id="mtitle" maxlength="100" placeholder="Mi$ta1500 — Walk Alone">
+    <label for="mfile">MP3 or M4A file (24 MB max)</label><input id="mfile" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4">
+    <div class="row" style="margin-top:12px"><button class="gold" id="mup">Upload</button><span id="mprog" class="mute"></span></div>
+  </div>
+  <div class="card"><h2>Add by link</h2>
+    <label for="ltitle">Song title</label><input id="ltitle" maxlength="100">
+    <label for="lurl">Link (XV media or Shopify files, ending in .mp3 or .m4a)</label><input id="lurl" placeholder="https://cdn.shopify.com/...mp3">
+    <div class="row" style="margin-top:12px"><button id="ladd">Add</button></div>
+  </div>
+</section>
+
+<section id="t-avatars">
+  <div class="card"><h2>Customer stock avatars</h2>
+    <p class="mute">Customers can only render with the avatars picked here. Your own avatars (MI$TA1500, Northside 1500, DA ONE5) are blocked and only ever speak with your voice.</p>
+    <div id="avnow"></div>
+  </div>
+  <div class="card"><h2>Pick from HeyGen</h2>
+    <div class="row"><input id="avq" placeholder="Search avatars" style="max-width:280px"><button class="gold" id="avsave">Save picks</button></div>
+    <p id="averr" class="warn"></p>
+    <div class="av" id="avlist"></div>
+  </div>
+</section>
+
+<section id="t-renders">
+  <div class="card"><h2>New owner render</h2>
+    <p class="mute">Uses your avatar and your voice clone unless you pick a stock avatar.</p>
+    <label for="rtitle">Title</label><input id="rtitle" maxlength="120">
+    <label for="rscript">Script</label><textarea id="rscript" maxlength="10000"></textarea>
+    <label for="ravatar">Avatar</label><select id="ravatar"></select>
+    <div class="row" style="margin-top:12px"><button class="gold" id="rgo">Render</button></div>
+  </div>
+  <div class="card"><h2>Recent renders</h2><div class="row"><button id="rref">Refresh</button></div><div class="tw"><table id="renders"></table></div></div>
+</section>
+
+<section id="t-social">
+  <div class="card"><h2>Post a video</h2>
+    <label for="svideo">Video link (https)</label><input id="svideo" placeholder="https://...mp4">
+    <label for="scap">Caption</label><textarea id="scap" maxlength="2200"></textarea>
+    <label><input type="checkbox" id="sai" checked style="width:auto"> AI content: add the "Made with AI" label</label>
+    <label>Accounts</label><div id="sacc" class="row"></div>
+    <label for="swhen">Schedule (Central time, leave empty to post now)</label><input id="swhen" type="datetime-local">
+    <div class="row" style="margin-top:12px"><button class="gold" id="spost">Review and post</button></div>
+  </div>
+  <div class="card"><h2>Recent posts</h2><div class="tw"><table id="sposts"></table></div></div>
+</section>
+
+<section id="t-lilxv">
+  <div class="card"><h2>Lil XV (Claude)</h2><div class="row"><button class="gold" id="aicheck">Test Lil XV</button><span id="aistat" class="mute"></span></div></div>
+  <div class="card"><h2>Usage, last 30 days</h2><div class="tw"><table id="aiuse"></table></div></div>
+  <div class="card"><h2>Reported replies</h2><div class="tw"><table id="aireports"></table></div></div>
+</section>
+
+<section id="t-ads">
+  <div class="card"><h2>Sponsored ads</h2><div class="tw"><table id="ads"></table></div></div>
+</section>
+
+<section id="t-users">
+  <div class="card"><h2>Installs</h2><p class="mute">Each row is one phone. No names or emails are stored here.</p><div class="tw"><table id="devs"></table></div></div>
+</section>
+</main>
+</div>
+
+<script>
+"use strict";
+const TABS = [["overview","Overview"],["keys","Keys"],["music","Music"],["avatars","Avatars"],["renders","Renders"],["social","Social"],["lilxv","Lil XV"],["ads","Ads"],["users","Installs"]];
+const TIERS = ["LITE_FREE","CREATOR_SUPREME_500","ENTERPRISE_2500"];
+const DROP = Date.parse("2027-01-01T01:00:00Z");
+const $ = (id) => document.getElementById(id);
+let KEY = "";
+try { KEY = sessionStorage.getItem("xvk") || ""; } catch {}
+
+function esc(v){return String(v ?? "").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
+function when(ms){return ms ? new Date(ms).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) : "";}
+function say(text, ok){const m=$("msg");m.textContent=text;m.className="msg show "+(ok?"s":"e");clearTimeout(say.t);say.t=setTimeout(()=>m.className="msg",6000);}
+function table(el, head, rows){el.innerHTML="<tr>"+head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"+(rows.length?rows.join(""):"<tr><td colspan='"+head.length+"' class='mute'>Nothing yet.</td></tr>");}
+
+async function api(path, opts={}){
+  const headers = Object.assign({"x-owner-key":KEY}, opts.json!==undefined?{"content-type":"application/json"}:{}, opts.headers||{});
+  const res = await fetch(path,{method:opts.method||"GET",headers,body:opts.json!==undefined?JSON.stringify(opts.json):opts.body});
+  let data={}; try{data=await res.json();}catch{}
+  if(res.status===403){signOut();throw new Error("Owner key was refused.");}
+  if(!res.ok) throw new Error(data.error||("Error "+res.status));
+  return data;
+}
+function busy(btn, fn){return async()=>{btn.disabled=true;try{await fn();}catch(e){say(e.message);}finally{btn.disabled=false;}};}
+
+function signOut(){KEY="";try{sessionStorage.removeItem("xvk");}catch{}$("app").hidden=true;$("login").hidden=false;}
+$("go").onclick=async()=>{
+  KEY=$("key").value.trim();
+  try{await api("/v1/admin/keys");try{sessionStorage.setItem("xvk",KEY);}catch{}start();}
+  catch(e){$("lmsg").textContent=e.message||"Sign-in failed.";$("lmsg").className="msg e show";KEY="";}
+};
+$("key").addEventListener("keydown",(e)=>{if(e.key==="Enter")$("go").click();});
+$("out").onclick=signOut;
+
+const loaded={};
+function show(t){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="t-"+t));
+  try{localStorage.setItem("xvtab",t);}catch{}
+  (LOAD[t]||(()=>{}))().catch(e=>say(e.message));
+}
+function start(){
+  $("login").hidden=true;$("app").hidden=false;
+  $("tabs").innerHTML=TABS.map(([k,l])=>"<button data-t='"+k+"'>"+l+"</button>").join("");
+  document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.t));
+  let t="overview";try{t=localStorage.getItem("xvtab")||t;}catch{}
+  show(TABS.some(x=>x[0]===t)?t:"overview");
+  tick();setInterval(tick,30000);
+}
+function tick(){
+  const ms=DROP-Date.now();
+  if(ms<=0){$("phase").textContent="LIVE";return;}
+  const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);
+  $("phase").textContent="Drop in "+d+"d "+h+"h "+m+"m";
+}
+
+const LOAD={
+  async overview(){
+    const [l,k]=await Promise.all([api("/v1/admin/launch"),api("/v1/admin/keys")]);
+    const t=l.tiers||{};
+    const stats=[["Installs",l.installs],["New today",l.installs_today],["Lite",t.LITE_FREE||0],["Creator Supreme",t.CREATOR_SUPREME_500||0],["Enterprise",t.ENTERPRISE_2500||0],["Lil XV chats today",(l.lil_xv_today||{}).chat||0],["Creators using Lil XV",l.lil_xv_creators_today],["Renders today",l.renders_today],["Reports",l.reports_total]];
+    $("ov").innerHTML=stats.map(([a,b])=>"<div class='stat'><b>"+esc(b??0)+"</b><span>"+esc(a)+"</span></div>").join("");
+    table($("sys"),["System","Status"],k.keys.map(x=>"<tr><td>"+esc(x.label)+"</td><td class='"+(x.set?"ok":"bad")+"'>"+(x.set?"Key saved":"No key")+"</td></tr>").concat(["<tr><td>Render path</td><td>"+esc(k.render_path)+"</td></tr>"]));
+  },
+  async keys(){
+    const k=await api("/v1/admin/keys");
+    table($("keys"),["Key","Saved","Live test"],k.keys.map(x=>"<tr><td><b>"+esc(x.label)+"</b><div><code>"+esc(x.name)+"</code></div><div class='mute'>Get it: "+esc(x.where)+"</div></td><td class='"+(x.set?"ok":"bad")+"'>"+(x.set?"✓ Saved":"✗ Missing")+"</td><td id='kt-"+esc(x.name)+"' class='mute'>—</td></tr>"));
+    $("kpath").textContent="Renders now use: "+k.render_path;
+  },
+  async music(){drawTracks((await api("/v1/admin/music")).tracks);},
+  async avatars(){
+    const a=await api("/v1/admin/avatars");
+    AV.stock=a.stock;AV.all=a.heygen||[];$("averr").textContent=a.heygen_error||"";
+    drawAvatars();
+  },
+  async renders(){
+    const a=await api("/v1/admin/avatars").catch(()=>({stock:[]}));
+    $("ravatar").innerHTML="<option value=''>My avatar + my voice (default)</option>"+a.stock.map(x=>"<option value='"+esc(x.id)+"'>Stock: "+esc(x.name)+"</option>").join("");
+    await drawRenders();
+  },
+  async social(){
+    await drawPosts();
+    try{
+      const a=await api("/v1/admin/social/accounts");
+      $("sacc").innerHTML=a.accounts.length?a.accounts.map(x=>"<label style='margin:0'><input type='checkbox' value='"+esc(x.id)+"' style='width:auto'> "+esc(x.platform)+" · "+esc(x.name)+"</label>").join(""):"<span class='mute'>No accounts connected in Zernio.</span>";
+    }catch(e){$("sacc").innerHTML="<span class='warn'>"+esc(e.message)+"</span>";}
+  },
+  async lilxv(){
+    const a=await api("/v1/admin/ai");
+    $("aistat").textContent=a.key_set?"Key saved.":"No key saved.";
+    table($("aiuse"),["Model","Kind","Calls","Input","Output","Cache read"],(a.usage||[]).map(u=>"<tr><td>"+esc(u.model)+"</td><td>"+esc(u.kind)+"</td><td>"+esc(u.calls)+"</td><td>"+esc(u.input_tokens)+"</td><td>"+esc(u.output_tokens)+"</td><td>"+esc(u.cache_read_tokens)+"</td></tr>"));
+    table($("aireports"),["When","Reason","Reply","Note"],(a.reports||[]).map(r=>"<tr><td>"+when(r.created_at)+"</td><td>"+esc(r.reason)+"</td><td>"+esc(r.excerpt)+"</td><td>"+esc(r.note)+"</td></tr>"));
+  },
+  async ads(){
+    const a=await api("/v1/admin/ads");
+    table($("ads"),["Advertiser","Headline","Package","Status","Shown","Clicks",""],a.ads.map(x=>"<tr><td>"+esc(x.advertiser)+"<div class='mute'>"+esc(x.email)+"</div></td><td>"+esc(x.headline)+"<div class='mute'>"+esc(x.body)+"</div></td><td>"+esc(x.package)+"</td><td>"+esc(x.status)+"</td><td>"+esc(x.impressions_served)+"/"+esc(x.impressions_bought)+"</td><td>"+esc(x.clicks)+"</td><td>"+(["pending_review","active","paused"].includes(x.status)?"<button data-ad='"+esc(x.ad_id)+"' data-ok='1'>Approve</button> <button data-ad='"+esc(x.ad_id)+"' data-ok='0'>Reject</button>":"")+"</td></tr>"));
+    $("ads").querySelectorAll("button[data-ad]").forEach(b=>b.onclick=busy(b,async()=>{await api("/v1/admin/ads/review",{method:"POST",json:{ad_id:b.dataset.ad,approve:b.dataset.ok==="1"}});say("Saved.",true);await LOAD.ads();}));
+  },
+  async users(){
+    const d=await api("/v1/admin/devices");
+    table($("devs"),["Installed","Install ID","Tier","Renders","Lil XV calls"],d.devices.map(x=>"<tr><td>"+when(x.created_at)+"</td><td><code>"+esc(x.id)+"</code></td><td><select data-dev='"+esc(x.id)+"'>"+TIERS.map(t=>"<option"+(t===x.tier?" selected":"")+">"+t+"</option>").join("")+"</select></td><td>"+esc(x.renders)+"</td><td>"+esc(x.lil_xv)+"</td></tr>"));
+    $("devs").querySelectorAll("select[data-dev]").forEach(s=>s.onchange=async()=>{
+      if(!confirm("Change this install to "+s.value+"? Only do this for someone who paid.")){await LOAD.users();return;}
+      try{await api("/v1/admin/tier",{method:"POST",json:{device_id:s.dataset.dev,tier:s.value}});say("Tier saved.",true);}catch(e){say(e.message);}
+    });
+  },
+};
+
+$("kcheck").onclick=busy($("kcheck"),async()=>{
+  const r=await api("/v1/admin/keys/check",{method:"POST"});
+  for(const [name,v] of Object.entries(r)){
+    const el=$("kt-"+name);if(!el)continue;
+    const extra=v.ok?[v.plan&&("plan "+v.plan),v.characters_left!=null&&(v.characters_left.toLocaleString()+" characters left"),v.remaining_quota!=null&&("quota "+v.remaining_quota),v.accounts!=null&&(v.accounts+" accounts"),v.note].filter(Boolean).join(", "):v.error;
+    el.className=v.ok?"ok":"bad";el.textContent=(v.ok?"Working":"Failed")+(extra?": "+extra:"");
+  }
+  const ai=await api("/v1/admin/ai/check",{method:"POST"}).catch(e=>({ok:false,error:e.message}));
+  const el=$("kt-ANTHROPIC_API_KEY");if(el){el.className=ai.ok?"ok":"bad";el.textContent=ai.ok?"Working":"Failed: "+(ai.error||"");}
+});
+
+function drawTracks(list){
+  table($("tracks"),["#","Song","Play","On",""],list.map((t,i)=>"<tr><td>"+(i+1)+"</td><td>"+esc(t.title)+"<div class='mute'>"+esc(t.artist)+(t.uploaded?" · uploaded":" · linked")+"</div></td><td><audio controls preload='none' src='"+esc(t.url)+"' style='max-width:220px'></audio></td><td><button data-tog='"+t.id+"' class='"+(t.enabled?"on":"")+"'>"+(t.enabled?"On":"Off")+"</button></td><td><div class='row'><button data-up='"+i+"' "+(i?"":"disabled")+">↑</button><button data-dn='"+i+"' "+(i<list.length-1?"":"disabled")+">↓</button><button data-del='"+t.id+"'>Delete</button></div></td></tr>"));
+  const ids=list.map(t=>t.id);
+  const move=(i,j)=>async()=>{const n=ids.slice();[n[i],n[j]]=[n[j],n[i]];drawTracks((await api("/v1/admin/music/order",{method:"POST",json:{ids:n}})).tracks);};
+  $("tracks").querySelectorAll("button[data-up]").forEach(b=>b.onclick=busy(b,move(+b.dataset.up,+b.dataset.up-1)));
+  $("tracks").querySelectorAll("button[data-dn]").forEach(b=>b.onclick=busy(b,move(+b.dataset.dn,+b.dataset.dn+1)));
+  $("tracks").querySelectorAll("button[data-tog]").forEach(b=>b.onclick=busy(b,async()=>drawTracks((await api("/v1/admin/music/"+b.dataset.tog+"/toggle",{method:"POST"})).tracks)));
+  $("tracks").querySelectorAll("button[data-del]").forEach(b=>b.onclick=busy(b,async()=>{if(!confirm("Delete this song from the app? An uploaded file is removed too."))return;drawTracks((await api("/v1/admin/music/"+b.dataset.del,{method:"DELETE"})).tracks);}));
+}
+$("mup").onclick=busy($("mup"),async()=>{
+  const f=$("mfile").files[0],title=$("mtitle").value.trim();
+  if(!title||!f)throw new Error("Give the song a title and pick the file.");
+  if(f.size>24e6)throw new Error("That file is over 24 MB. Upload the MP3 version.");
+  $("mprog").textContent="Uploading "+(f.size/1e6).toFixed(1)+" MB…";
+  try{drawTracks((await api("/v1/admin/music/upload?title="+encodeURIComponent(title),{method:"POST",body:f,headers:{"content-type":f.type||"application/octet-stream"}})).tracks);say("Song added. Phones pick it up within a minute.",true);$("mtitle").value="";$("mfile").value="";}
+  finally{$("mprog").textContent="";}
+});
+$("ladd").onclick=busy($("ladd"),async()=>{drawTracks((await api("/v1/admin/music",{method:"POST",json:{title:$("ltitle").value,url:$("lurl").value}})).tracks);say("Song added.",true);});
+
+const AV={stock:[],all:[],picked:new Set()};
+function drawAvatars(){
+  AV.picked=new Set(AV.stock.map(a=>a.id));
+  $("avnow").innerHTML=AV.stock.length?"<div class='av'>"+AV.stock.map(a=>"<div><b>"+esc(a.name)+"</b><div class='mute'>"+esc(a.type)+"</div></div>").join("")+"</div>":"<p class='warn'>None picked yet. Customers can't render until you pick at least one.</p>";
+  filterAvatars();
+}
+function filterAvatars(){
+  const q=$("avq").value.trim().toLowerCase();
+  const list=AV.all.filter(a=>!a.marc&&(!q||a.name.toLowerCase().includes(q))).slice(0,120);
+  $("avlist").innerHTML=list.map(a=>"<label><input type='checkbox' data-id='"+esc(a.id)+"' "+(AV.picked.has(a.id)?"checked":"")+">"+(a.preview?"<img loading='lazy' alt='' src='"+esc(a.preview)+"'>":"")+"<div>"+esc(a.name)+"</div></label>").join("");
+  $("avlist").querySelectorAll("input[data-id]").forEach(c=>c.onchange=()=>{if(c.checked)AV.picked.add(c.dataset.id);else AV.picked.delete(c.dataset.id);});
+}
+$("avq").oninput=filterAvatars;
+$("avsave").onclick=busy($("avsave"),async()=>{
+  const byId=new Map([...AV.stock,...AV.all].map(a=>[a.id,a]));
+  const avatars=[...AV.picked].map(id=>byId.get(id)).filter(Boolean).map(a=>({id:a.id,name:a.name,type:a.type}));
+  const r=await api("/v1/admin/avatars",{method:"PUT",json:{avatars}});AV.stock=r.stock;drawAvatars();say("Stock avatars saved.",true);
+});
+
+async function drawRenders(){
+  const r=await api("/v1/admin/renders");
+  table($("renders"),["When","Title","Who","Status","Video"],r.renders.map(j=>"<tr><td>"+when(j.created_at)+"</td><td>"+esc(j.title)+"</td><td>"+(j.is_owner?"Owner":"Customer")+"<div class='mute'>"+esc(j.provider||"make")+"</div></td><td class='"+(j.status==="ready"?"ok":j.status==="failed"?"bad":"warn")+"'>"+esc(j.status)+(j.error?"<div class='mute'>"+esc(j.error)+"</div>":"")+"</td><td>"+(j.video_url?"<a style='color:var(--gold)' target='_blank' rel='noopener' href='"+esc(j.video_url)+"'>Open</a> <button data-use='"+esc(j.video_url)+"'>Post</button>":(j.is_owner&&j.device_id==="dev_000000000000000000000000"&&!["ready","failed"].includes(j.status)?"<button data-chk='"+esc(j.id)+"'>Check</button>":""))+"</td></tr>"));
+  $("renders").querySelectorAll("button[data-use]").forEach(b=>b.onclick=()=>{$("svideo").value=b.dataset.use;show("social");});
+  $("renders").querySelectorAll("button[data-chk]").forEach(b=>b.onclick=busy(b,async()=>{await api("/v1/admin/renders/"+b.dataset.chk);await drawRenders();}));
+}
+$("rref").onclick=busy($("rref"),drawRenders);
+$("rgo").onclick=busy($("rgo"),async()=>{
+  const body={title:$("rtitle").value,script:$("rscript").value};
+  if($("ravatar").value)body.avatar_id=$("ravatar").value;
+  if(!confirm("Start this render? It uses HeyGen and ElevenLabs credits."))return;
+  const j=await api("/v1/admin/renders",{method:"POST",json:body});
+  say("Render started ("+j.status+"). Tap Check in a few minutes.",true);await drawRenders();
+});
+
+async function drawPosts(){
+  const p=await api("/v1/admin/social/posts");
+  table($("sposts"),["When","Caption","Accounts","Status","Links"],p.posts.map(x=>"<tr><td>"+when(x.created_at)+(x.scheduled_for?"<div class='mute'>for "+esc(x.scheduled_for)+" CT</div>":"")+"</td><td>"+esc(String(x.caption).slice(0,140))+"</td><td>"+esc(x.accounts.map(a=>a.platform).join(", "))+"</td><td>"+esc(x.status)+"</td><td>"+x.links.filter(l=>l.url).map(l=>"<a style='color:var(--gold)' target='_blank' rel='noopener' href='"+esc(l.url)+"'>"+esc(l.platform)+"</a>").join(" ")+"</td></tr>"));
+}
+$("spost").onclick=busy($("spost"),async()=>{
+  const ids=[...$("sacc").querySelectorAll("input:checked")].map(c=>c.value);
+  const body={video_url:$("svideo").value.trim(),caption:$("scap").value,ai:$("sai").checked,account_ids:ids,schedule_at:$("swhen").value,request_id:crypto.randomUUID()};
+  if(!body.video_url||!body.caption||!ids.length)throw new Error("Add the video link, a caption and at least one account.");
+  const where=[...$("sacc").querySelectorAll("input:checked")].map(c=>c.parentElement.textContent.trim()).join("\n");
+  if(!confirm((body.schedule_at?"Schedule for "+body.schedule_at+" CT":"Post NOW")+" to:\n"+where+"\n\nThis is public and can't be undone from here."))return;
+  const r=await api("/v1/admin/social/post",{method:"POST",json:body});
+  say("Sent to Zernio: "+r.status+".",true);await drawPosts();
+});
+
+$("aicheck").onclick=busy($("aicheck"),async()=>{const r=await api("/v1/admin/ai/check",{method:"POST"});$("aistat").className=r.ok?"ok":"bad";$("aistat").textContent=r.ok?"Working: "+(r.reply||""):"Failed: "+(r.error||"");});
+
+if(KEY)api("/v1/admin/keys").then(start).catch(()=>signOut());
+</script>
+</body>
+</html>

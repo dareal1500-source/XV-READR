@@ -176,9 +176,9 @@ export async function adminLaunch(env, day) {
   const first = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
   const dayStart = Date.parse(`${day}T00:00:00Z`);
   const [devices, newToday, tiers, aiToday, aiCustomersToday, reports, rendersToday] = await Promise.all([
-    first("SELECT COUNT(*) AS n FROM devices"),
-    first("SELECT COUNT(*) AS n FROM devices WHERE created_at >= ?", dayStart),
-    env.DB.prepare("SELECT tier, COUNT(*) AS n FROM devices GROUP BY tier").all(),
+    first("SELECT COUNT(*) AS n FROM devices WHERE id != 'dev_000000000000000000000000'"),
+    first("SELECT COUNT(*) AS n FROM devices WHERE created_at >= ? AND id != 'dev_000000000000000000000000'", dayStart),
+    env.DB.prepare("SELECT tier, COUNT(*) AS n FROM devices WHERE id != 'dev_000000000000000000000000' GROUP BY tier").all(),
     env.DB.prepare("SELECT kind, COUNT(*) AS n FROM ai_usage WHERE day = ? GROUP BY kind").bind(day).all(),
     first("SELECT COUNT(DISTINCT device_id) AS n FROM ai_usage WHERE day = ? AND is_owner = 0", day),
     first("SELECT COUNT(*) AS n FROM ai_reports"),

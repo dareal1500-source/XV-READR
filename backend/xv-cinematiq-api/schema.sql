@@ -18,10 +18,33 @@ CREATE TABLE IF NOT EXISTS jobs (
   created_at INTEGER NOT NULL,
   checked_at INTEGER NOT NULL,
   day TEXT NOT NULL,
-  is_owner INTEGER NOT NULL DEFAULT 0
+  is_owner INTEGER NOT NULL DEFAULT 0,
+  provider TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_device ON jobs (device_id, created_at);
 CREATE INDEX IF NOT EXISTS jobs_day ON jobs (day, is_owner);
+
+-- Sponsored ads sold on /advertise (shown to Lite devices).
+CREATE TABLE IF NOT EXISTS ads (
+  id TEXT PRIMARY KEY,
+  advertiser TEXT NOT NULL,
+  email TEXT NOT NULL,
+  headline TEXT NOT NULL,
+  body TEXT NOT NULL,
+  url TEXT NOT NULL,
+  package TEXT NOT NULL,
+  impressions_bought INTEGER NOT NULL,
+  impressions_served INTEGER NOT NULL DEFAULT 0,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  view_key_hash TEXT NOT NULL,
+  ip_hash TEXT,
+  created_at INTEGER NOT NULL,
+  paid_at INTEGER,
+  review_note TEXT
+);
+CREATE INDEX IF NOT EXISTS ads_status ON ads (status);
+CREATE INDEX IF NOT EXISTS ads_ip ON ads (ip_hash);
 
 -- Lil XV (Claude): usage for the 70/30 split and tier caps, AI-reply reports, per-creator memory.
 CREATE TABLE IF NOT EXISTS ai_usage (
@@ -54,4 +77,36 @@ CREATE TABLE IF NOT EXISTS ai_memory (
   pins TEXT NOT NULL DEFAULT '[]',
   summary TEXT NOT NULL DEFAULT '',
   updated_at INTEGER NOT NULL
+);
+
+-- Mi$ta1500 in-app music playlist (the app streams these; files live in the xv-media store).
+CREATE TABLE IF NOT EXISTS music_tracks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL DEFAULT 'Mi$ta1500',
+  url TEXT NOT NULL,
+  media_key TEXT,
+  position INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+
+-- Owner settings edited in the admin console (for example the customer stock avatars).
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+-- Social posts sent from the admin console through Zernio.
+CREATE TABLE IF NOT EXISTS social_posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id TEXT,
+  video_url TEXT NOT NULL,
+  caption TEXT NOT NULL,
+  accounts TEXT NOT NULL,
+  status TEXT NOT NULL,
+  links TEXT,
+  scheduled_for TEXT,
+  created_at INTEGER NOT NULL
 );
