@@ -5,344 +5,612 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>XV Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-:root{--bg:#060A14;--panel:#0D1424;--line:#1E2A44;--text:#EEF1F8;--mute:#93A0BC;--gold:#F5D061;--gold2:#C9A227;--ok:#3DDC97;--bad:#FF6B6B;--warn:#FFB547}
+:root{
+  --obsidian:#070B14;--royal:#0B1633;--glass:rgba(15,29,58,.72);--glass-solid:#0F1D3A;--edge:rgba(243,211,122,.14);--edge2:rgba(255,255,255,.08);
+  --gold:#D4AF37;--gold2:#F3D37A;--emerald:#22C55E;--cyan:#22D3EE;--coral:#F87171;
+  --text:#EEF2FA;--mute:#9AA7C2;--mute2:#6E7B98;
+  --radius:16px;--spring:cubic-bezier(.34,1.56,.64,1);
+  --display:"Outfit",system-ui,sans-serif;--body:"Plus Jakarta Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
-header h1{font-size:18px;margin:0;color:var(--gold);letter-spacing:.5px}
-header .sp{flex:1}
-nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line)}
-nav button{white-space:nowrap}
-main{max-width:1100px;margin:0 auto;padding:16px}
-section{display:none}section.on{display:block}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
-.card h2{font-size:16px;margin:0 0 10px;color:var(--gold)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
-.stat b{display:block;font-size:24px;color:var(--gold)}
-.stat span{color:var(--mute);font-size:13px}
-button,.btn{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer;min-height:40px}
-button.gold{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
-button.on{border-color:var(--gold);color:var(--gold)}
-button:disabled{opacity:.5;cursor:default}
-input,textarea,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}
-textarea{min-height:90px}
-label{display:block;color:var(--mute);font-size:13px;margin:10px 0 4px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mute);font-weight:500}
-.tw{overflow-x:auto}
-.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mute{color:var(--mute)}
+html,body{margin:0;background:var(--obsidian);color:var(--text);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(1200px 600px at 85% -10%,rgba(212,175,55,.10),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(34,211,238,.07),transparent 60%),linear-gradient(180deg,var(--royal),var(--obsidian) 45%);min-height:100vh}
+h1,h2,h3{font-family:var(--display);letter-spacing:.2px;margin:0}
+a{color:var(--gold2)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:8px}
+.mono{font-family:var(--mono);font-size:12.5px;letter-spacing:.2px}
+.mute{color:var(--mute)}.ok{color:var(--emerald)}.bad{color:var(--coral)}.warn{color:#FBBF24}.cyan{color:var(--cyan)}.gold{color:var(--gold2)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+.shell{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+aside{position:sticky;top:0;height:100vh;padding:22px 14px;border-right:1px solid var(--edge2);background:rgba(7,11,20,.6);backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 22px}
+.crest{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--gold2),var(--gold));display:grid;place-items:center;color:#1a1300;font:700 15px var(--display);box-shadow:0 6px 24px rgba(212,175,55,.35)}
+.brand b{font:700 15px var(--display);letter-spacing:1.4px;color:var(--gold2)}
+.brand small{display:block;color:var(--mute2);font-size:11px;letter-spacing:1.2px}
+nav button{display:flex;width:100%;align-items:center;gap:10px;padding:11px 12px;margin:2px 0;border:1px solid transparent;border-radius:12px;background:none;color:var(--mute);cursor:pointer;text-align:left;transition:all .25s var(--spring)}
+nav button:hover{color:var(--text);background:rgba(255,255,255,.03)}
+nav button[aria-current="page"]{color:var(--gold2);border-color:var(--edge);background:linear-gradient(90deg,rgba(212,175,55,.14),transparent)}
+nav .ico{width:20px;text-align:center}
+main{padding:22px clamp(16px,3vw,36px) 60px;max-width:1240px;width:100%;min-width:0}
+.shell>*{min-width:0}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.top h1{font-size:26px;flex:1;min-width:200px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;border:1px solid var(--edge2);background:rgba(255,255,255,.03);font-size:12.5px;color:var(--mute)}
+.chip.goldc{border-color:var(--edge);color:var(--gold2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute2)}.dot.on{background:var(--emerald);box-shadow:0 0 10px var(--emerald)}.dot.off{background:var(--coral)}
+
+.card{background:var(--glass);border:1px solid var(--edge2);border-radius:var(--radius);padding:18px;margin-bottom:16px;backdrop-filter:blur(16px);box-shadow:0 10px 40px rgba(0,0,0,.25);animation:rise .45s var(--spring) both}
+.card h2{font-size:17px;margin-bottom:12px;color:var(--gold2)}
+.card h3{font-size:15px;margin:14px 0 8px}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr))}
+.cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.tile{padding:14px;border-radius:14px;border:1px solid var(--edge2);background:rgba(7,11,20,.45)}
+.tile b{display:block;font:600 24px var(--display);color:var(--text)}
+.tile span{font-size:12.5px;color:var(--mute)}
+.tile.g b{color:var(--gold2)}.tile.c b{color:var(--cyan)}.tile.e b{color:var(--emerald)}.tile.r b{color:var(--coral)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 15px;border-radius:12px;border:1px solid var(--edge2);background:rgba(255,255,255,.04);cursor:pointer;transition:transform .2s var(--spring),background .2s}
+.btn:hover{transform:translateY(-1px);background:rgba(255,255,255,.07)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn.primary{background:linear-gradient(135deg,var(--gold2),var(--gold));border-color:var(--gold);color:#1a1300;font-weight:700}
+.btn.danger{border-color:rgba(248,113,113,.5);color:var(--coral)}
+.btn.small{min-height:34px;padding:5px 10px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.pill{display:inline-block;padding:2px 8px;border-radius:99px;border:1px solid var(--line);font-size:12px}
-.msg{padding:10px 12px;border-radius:8px;margin:10px 0;display:none}
-.msg.show{display:block}.msg.e{background:#3a1218;color:#ffd6d6}.msg.s{background:#0f3324;color:#c9f5e1}
-.av{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-.av label{margin:0;border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;color:var(--text)}
-.av img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#000}
-.av input{width:auto;margin-right:6px}
-#login{max-width:420px;margin:60px auto}
-code{background:var(--bg);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
-#keys td{overflow-wrap:anywhere}
-#keys td:first-child{width:48%}
-ol li{margin:4px 0}
+.spacer{flex:1}
+label.f{display:block;font-size:12.5px;color:var(--mute);margin:12px 0 5px}
+input.i,select.i,textarea.i{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--edge2);background:rgba(7,11,20,.6);transition:border .2s}
+input.i:focus,select.i:focus,textarea.i:focus{border-color:var(--gold);outline:none}
+textarea.i{min-height:96px;resize:vertical}
+.tw{overflow-x:auto;border-radius:12px;border:1px solid var(--edge2)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--edge2);vertical-align:top}
+th{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.8px;color:var(--mute2);background:rgba(7,11,20,.5);position:sticky;top:0}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+.switch{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--edge2);background:rgba(7,11,20,.45)}
+.switch .t{flex:1}.switch .t b{display:block}.switch .t span{font-size:12.5px;color:var(--mute)}
+
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04));background-size:200% 100%;animation:sh 1.2s infinite;margin:8px 0}
+@keyframes sh{to{background-position:-200% 0}}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);opacity:0;padding:12px 16px;border-radius:12px;background:var(--glass-solid);border:1px solid var(--edge);max-width:min(560px,92vw);transition:all .35s var(--spring);z-index:30}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.toast.e{border-color:rgba(248,113,113,.6)}
+.veil{position:fixed;inset:0;background:rgba(3,6,12,.7);backdrop-filter:blur(6px);display:grid;place-items:center;z-index:20;padding:16px}
+.modal{width:min(520px,100%);max-height:90vh;overflow:auto;background:var(--glass-solid);border:1px solid var(--edge);border-radius:20px;padding:22px;animation:rise .35s var(--spring)}
+.reveal{font:500 20px var(--mono);padding:16px;border-radius:12px;background:rgba(7,11,20,.7);border:1px solid var(--edge);text-align:center;user-select:none;-webkit-user-select:none;transition:filter .3s}
+.reveal.blur{filter:blur(9px)}
+.ring{--p:100;width:54px;height:54px;border-radius:50%;background:conic-gradient(var(--gold2) calc(var(--p)*1%),rgba(255,255,255,.08) 0);display:grid;place-items:center;flex:none}
+.ring::after{content:attr(data-t);width:44px;height:44px;border-radius:50%;background:var(--glass-solid);display:grid;place-items:center;font:600 13px var(--mono)}
+
+.login{min-height:100vh;display:grid;place-items:center;padding:16px}
+.login .card{width:min(440px,100%);padding:28px}
+.login h1{font-size:24px;color:var(--gold2);margin-bottom:6px}
+.steps{display:flex;gap:6px;margin:16px 0}
+.steps i{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.08)}.steps i.on{background:linear-gradient(90deg,var(--gold2),var(--gold))}
+
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  aside{position:sticky;top:0;height:auto;z-index:5;padding:10px 12px;border-right:none;border-bottom:1px solid var(--edge2)}
+  .brand{padding:2px 4px 8px}
+  nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+  nav button{width:auto;white-space:nowrap;padding:8px 11px;margin:0}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div id="login" class="card">
-  <h2>XV Command Center</h2>
-  <p class="mute">Owner only. Paste your Owner API key. It stays in this browser tab and is cleared when you close it.</p>
-  <label for="key">Owner API key</label>
-  <input id="key" type="password" autocomplete="off">
-  <div class="row" style="margin-top:12px"><button class="gold" id="go">Sign in</button></div>
-  <div id="lmsg" class="msg e"></div>
-</div>
-
-<div id="app" hidden>
-<header><h1>XV COMMAND CENTER</h1><span class="sp"></span><span id="phase" class="pill"></span><button id="out">Sign out</button></header>
-<nav id="tabs"></nav>
-<main>
-<div id="msg" class="msg"></div>
-
-<section id="t-overview">
-  <div class="card"><h2>Launch</h2><div class="grid" id="ov"></div></div>
-  <div class="card"><h2>Systems</h2><div class="tw"><table id="sys"></table></div></div>
-</section>
-
-<section id="t-keys">
-  <div class="card"><h2>Provider keys</h2>
-    <p class="mute">Keys are never shown here. A green check means the Worker has the secret.</p>
-    <div class="tw"><table id="keys"></table></div>
-    <div class="row" style="margin-top:12px"><button class="gold" id="kcheck">Test the keys live</button><span id="kpath" class="mute"></span></div>
-  </div>
-  <div class="card"><h2>How to add a key</h2>
-    <ol>
-      <li>Make the key on the provider's site (the "Where to get it" column).</li>
-      <li>Open dash.cloudflare.com → Workers &amp; Pages → <b>xv-cinematiq-api</b> → Settings → Variables and Secrets.</li>
-      <li>Tap <b>Add</b>, choose type <b>Secret</b>, use the exact name from the table, paste the key, and tap <b>Deploy</b>.</li>
-      <li>Come back here and tap <b>Test the keys live</b>.</li>
-    </ol>
-    <p class="mute">With both the ElevenLabs and HeyGen keys saved, renders go straight to those services. Without them, renders use the Make pipeline.</p>
-  </div>
-</section>
-
-<section id="t-music">
-  <div class="card"><h2>Mi$ta1500 playlist</h2>
-    <p class="mute">The app streams these songs in order. Turn a song off to skip it without deleting it.</p>
-    <div class="tw"><table id="tracks"></table></div>
-  </div>
-  <div class="card"><h2>Upload a song</h2>
-    <label for="mtitle">Song title</label><input id="mtitle" maxlength="100" placeholder="Mi$ta1500 — Walk Alone">
-    <label for="mfile">MP3 or M4A file (24 MB max)</label><input id="mfile" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4">
-    <div class="row" style="margin-top:12px"><button class="gold" id="mup">Upload</button><span id="mprog" class="mute"></span></div>
-  </div>
-  <div class="card"><h2>Add by link</h2>
-    <label for="ltitle">Song title</label><input id="ltitle" maxlength="100">
-    <label for="lurl">Link (XV media or Shopify files, ending in .mp3 or .m4a)</label><input id="lurl" placeholder="https://cdn.shopify.com/...mp3">
-    <div class="row" style="margin-top:12px"><button id="ladd">Add</button></div>
-  </div>
-</section>
-
-<section id="t-avatars">
-  <div class="card"><h2>Customer stock avatars</h2>
-    <p class="mute">Customers can only render with the avatars picked here. Your own avatars (MI$TA1500, Northside 1500, DA ONE5) are blocked and only ever speak with your voice.</p>
-    <div id="avnow"></div>
-  </div>
-  <div class="card"><h2>Pick from HeyGen</h2>
-    <div class="row"><input id="avq" placeholder="Search avatars" style="max-width:280px"><button class="gold" id="avsave">Save picks</button></div>
-    <p id="averr" class="warn"></p>
-    <div class="av" id="avlist"></div>
-  </div>
-</section>
-
-<section id="t-renders">
-  <div class="card"><h2>New owner render</h2>
-    <p class="mute">Uses your avatar and your voice clone unless you pick a stock avatar.</p>
-    <label for="rtitle">Title</label><input id="rtitle" maxlength="120">
-    <label for="rscript">Script</label><textarea id="rscript" maxlength="10000"></textarea>
-    <label for="ravatar">Avatar</label><select id="ravatar"></select>
-    <div class="row" style="margin-top:12px"><button class="gold" id="rgo">Render</button></div>
-  </div>
-  <div class="card"><h2>Recent renders</h2><div class="row"><button id="rref">Refresh</button></div><div class="tw"><table id="renders"></table></div></div>
-</section>
-
-<section id="t-social">
-  <div class="card"><h2>Post a video</h2>
-    <label for="svideo">Video link (https)</label><input id="svideo" placeholder="https://...mp4">
-    <label for="scap">Caption</label><textarea id="scap" maxlength="2200"></textarea>
-    <label><input type="checkbox" id="sai" checked style="width:auto"> AI content: add the "Made with AI" label</label>
-    <label>Accounts</label><div id="sacc" class="row"></div>
-    <label for="swhen">Schedule (Central time, leave empty to post now)</label><input id="swhen" type="datetime-local">
-    <div class="row" style="margin-top:12px"><button class="gold" id="spost">Review and post</button></div>
-  </div>
-  <div class="card"><h2>Recent posts</h2><div class="tw"><table id="sposts"></table></div></div>
-</section>
-
-<section id="t-lilxv">
-  <div class="card"><h2>Lil XV (Claude)</h2><div class="row"><button class="gold" id="aicheck">Test Lil XV</button><span id="aistat" class="mute"></span></div></div>
-  <div class="card"><h2>Usage, last 30 days</h2><div class="tw"><table id="aiuse"></table></div></div>
-  <div class="card"><h2>Reported replies</h2><div class="tw"><table id="aireports"></table></div></div>
-</section>
-
-<section id="t-ads">
-  <div class="card"><h2>Sponsored ads</h2><div class="tw"><table id="ads"></table></div></div>
-</section>
-
-<section id="t-users">
-  <div class="card"><h2>Installs</h2><p class="mute">Each row is one phone. No names or emails are stored here.</p><div class="tw"><table id="devs"></table></div></div>
-</section>
-</main>
-</div>
-
+<div id="root"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
-const TABS = [["overview","Overview"],["keys","Keys"],["music","Music"],["avatars","Avatars"],["renders","Renders"],["social","Social"],["lilxv","Lil XV"],["ads","Ads"],["users","Installs"]];
-const TIERS = ["LITE_FREE","CREATOR_SUPREME_500","ENTERPRISE_2500"];
-const DROP = Date.parse("2027-01-01T01:00:00Z");
+// ---------- tiny DOM builder (text only: no HTML strings are ever parsed) ----------
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "style") el.setAttribute("style", v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value") el.value = v;
+    else if (k === "checked") el.checked = !!v;
+    else el.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid == null || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
 const $ = (id) => document.getElementById(id);
-let KEY = "";
-try { KEY = sessionStorage.getItem("xvk") || ""; } catch {}
+const clear = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };
+const fmtTime = (ms) => ms ? new Date(ms).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+const num = (n) => Number(n || 0).toLocaleString("en-US");
+function safeUrl(u) { try { const x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch { return null; } }
+function toast(text, bad) { const t = $("toast"); t.textContent = text; t.className = "toast show" + (bad ? " e" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = "toast", 5200); }
+function table(head, rows, empty) {
+  return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, head.map((x) => h("th", { scope: "col" }, x)))),
+    h("tbody", {}, rows.length ? rows : h("tr", {}, h("td", { colspan: head.length, class: "mute" }, empty || "Nothing yet.")))));
+}
+const skel = (n = 3) => h("div", {}, Array.from({ length: n }, () => h("div", { class: "skel", style: `width:${60 + Math.random() * 40}%` })));
 
-function esc(v){return String(v ?? "").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
-function when(ms){return ms ? new Date(ms).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) : "";}
-function say(text, ok){const m=$("msg");m.textContent=text;m.className="msg show "+(ok?"s":"e");clearTimeout(say.t);say.t=setTimeout(()=>m.className="msg",6000);}
-function table(el, head, rows){el.innerHTML="<tr>"+head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"+(rows.length?rows.join(""):"<tr><td colspan='"+head.length+"' class='mute'>Nothing yet.</td></tr>");}
+// ---------- WebAuthn helpers ----------
+const b64uToBuf = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); s += "===".slice((s.length + 3) % 4); return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer; };
+const bufToB64u = (b) => { let s = ""; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+async function passkeyCreate(o) {
+  const pk = { ...o, challenge: b64uToBuf(o.challenge), user: { ...o.user, id: b64uToBuf(o.user.id) }, excludeCredentials: (o.excludeCredentials || []).map((c) => ({ ...c, id: b64uToBuf(c.id) })) };
+  const c = await navigator.credentials.create({ publicKey: pk });
+  return { id: c.id, rawId: bufToB64u(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment || undefined, clientExtensionResults: c.getClientExtensionResults(),
+    response: { clientDataJSON: bufToB64u(c.response.clientDataJSON), attestationObject: bufToB64u(c.response.attestationObject), transports: c.response.getTransports ? c.response.getTransports() : [] } };
+}
+async function passkeyGet(o) {
+  const pk = { ...o, challenge: b64uToBuf(o.challenge), allowCredentials: (o.allowCredentials || []).map((c) => ({ ...c, id: b64uToBuf(c.id) })) };
+  const c = await navigator.credentials.get({ publicKey: pk });
+  return { id: c.id, rawId: bufToB64u(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment || undefined, clientExtensionResults: c.getClientExtensionResults(),
+    response: { clientDataJSON: bufToB64u(c.response.clientDataJSON), authenticatorData: bufToB64u(c.response.authenticatorData), signature: bufToB64u(c.response.signature), userHandle: c.response.userHandle ? bufToB64u(c.response.userHandle) : undefined } };
+}
 
-async function api(path, opts={}){
-  const headers = Object.assign({"x-owner-key":KEY}, opts.json!==undefined?{"content-type":"application/json"}:{}, opts.headers||{});
-  const res = await fetch(path,{method:opts.method||"GET",headers,body:opts.json!==undefined?JSON.stringify(opts.json):opts.body});
-  let data={}; try{data=await res.json();}catch{}
-  if(res.status===403){signOut();throw new Error("Owner key was refused.");}
-  if(!res.ok) throw new Error(data.error||("Error "+res.status));
+// ---------- API (session cookie is HttpOnly; nothing secret is kept in page storage) ----------
+async function api(path, opts = {}, retried) {
+  const headers = { "x-xv-csrf": "1", ...(opts.json !== undefined ? { "content-type": "application/json" } : {}), ...(opts.headers || {}) };
+  const res = await fetch("/admin/api" + path, { method: opts.method || "GET", headers, credentials: "same-origin", body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.body });
+  if (opts.raw && res.ok) return res;
+  let data = {}; try { data = await res.json(); } catch {}
+  if (res.status === 401 && !path.startsWith("/auth/") && STATE.me) { STATE.me = null; showLogin("Your session ended. Sign in again."); throw new Error("Sign in again."); }
+  if (res.status === 428 && data.step_up && !retried) { await stepUp(); return api(path, opts, true); }
+  if (!res.ok) throw new Error(data.error || "Error " + res.status);
   return data;
 }
-function busy(btn, fn){return async()=>{btn.disabled=true;try{await fn();}catch(e){say(e.message);}finally{btn.disabled=false;}};}
-
-function signOut(){KEY="";try{sessionStorage.removeItem("xvk");}catch{}$("app").hidden=true;$("login").hidden=false;}
-$("go").onclick=async()=>{
-  KEY=$("key").value.trim();
-  try{await api("/v1/admin/keys");try{sessionStorage.setItem("xvk",KEY);}catch{}start();}
-  catch(e){$("lmsg").textContent=e.message||"Sign-in failed.";$("lmsg").className="msg e show";KEY="";}
-};
-$("key").addEventListener("keydown",(e)=>{if(e.key==="Enter")$("go").click();});
-$("out").onclick=signOut;
-
-const loaded={};
-function show(t){
-  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
-  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="t-"+t));
-  try{localStorage.setItem("xvtab",t);}catch{}
-  (LOAD[t]||(()=>{}))().catch(e=>say(e.message));
+async function stepUp() {
+  const o = await api("/auth/stepup/options", { method: "POST", json: {} });
+  toast("Confirm with your passkey…");
+  const response = await passkeyGet(o);
+  await api("/auth/stepup", { method: "POST", json: { response } });
+  STATE.me.step_up_fresh = true; drawTop();
 }
-function start(){
-  $("login").hidden=true;$("app").hidden=false;
-  $("tabs").innerHTML=TABS.map(([k,l])=>"<button data-t='"+k+"'>"+l+"</button>").join("");
-  document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.t));
-  let t="overview";try{t=localStorage.getItem("xvtab")||t;}catch{}
-  show(TABS.some(x=>x[0]===t)?t:"overview");
-  tick();setInterval(tick,30000);
+async function download(path, name, method = "GET", json) {
+  const res = await api(path, { method, raw: true, json });
+  const blob = await res.blob();
+  const a = h("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-function tick(){
-  const ms=DROP-Date.now();
-  if(ms<=0){$("phase").textContent="LIVE";return;}
-  const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);
-  $("phase").textContent="Drop in "+d+"d "+h+"h "+m+"m";
+function busy(btn, fn) {
+  return async (ev) => { ev && ev.preventDefault(); btn.disabled = true; try { await fn(); } catch (e) { toast(e.message || "Something went wrong.", true); } finally { btn.disabled = false; } };
 }
+function B(label, fn, cls = "", attrs = {}) { const b = h("button", { class: "btn " + cls, type: "button", ...attrs }, label); b.onclick = busy(b, fn); return b; }
+function field(label, input) { const id = "f" + Math.random().toString(36).slice(2, 8); input.id = id; return h("div", {}, h("label", { class: "f", for: id }, label), input); }
+const I = (props = {}) => h("input", { class: "i", autocomplete: "off", ...props });
 
-const LOAD={
-  async overview(){
-    const [l,k]=await Promise.all([api("/v1/admin/launch"),api("/v1/admin/keys")]);
-    const t=l.tiers||{};
-    const stats=[["Installs",l.installs],["New today",l.installs_today],["Lite",t.LITE_FREE||0],["Creator Supreme",t.CREATOR_SUPREME_500||0],["Enterprise",t.ENTERPRISE_2500||0],["Lil XV chats today",(l.lil_xv_today||{}).chat||0],["Creators using Lil XV",l.lil_xv_creators_today],["Renders today",l.renders_today],["Reports",l.reports_total]];
-    $("ov").innerHTML=stats.map(([a,b])=>"<div class='stat'><b>"+esc(b??0)+"</b><span>"+esc(a)+"</span></div>").join("");
-    table($("sys"),["System","Status"],k.keys.map(x=>"<tr><td>"+esc(x.label)+"</td><td class='"+(x.set?"ok":"bad")+"'>"+(x.set?"Key saved":"No key")+"</td></tr>").concat(["<tr><td>Render path</td><td>"+esc(k.render_path)+"</td></tr>"]));
-  },
-  async keys(){
-    const k=await api("/v1/admin/keys");
-    table($("keys"),["Key","Saved","Live test"],k.keys.map(x=>"<tr><td><b>"+esc(x.label)+"</b><div><code>"+esc(x.name)+"</code></div><div class='mute'>Get it: "+esc(x.where)+"</div></td><td class='"+(x.set?"ok":"bad")+"'>"+(x.set?"✓ Saved":"✗ Missing")+"</td><td id='kt-"+esc(x.name)+"' class='mute'>—</td></tr>"));
-    $("kpath").textContent="Renders now use: "+k.render_path;
-  },
-  async music(){drawTracks((await api("/v1/admin/music")).tracks);},
-  async avatars(){
-    const a=await api("/v1/admin/avatars");
-    AV.stock=a.stock;AV.all=a.heygen||[];$("averr").textContent=a.heygen_error||"";
-    drawAvatars();
-  },
-  async renders(){
-    const a=await api("/v1/admin/avatars").catch(()=>({stock:[]}));
-    $("ravatar").innerHTML="<option value=''>My avatar + my voice (default)</option>"+a.stock.map(x=>"<option value='"+esc(x.id)+"'>Stock: "+esc(x.name)+"</option>").join("");
-    await drawRenders();
-  },
-  async social(){
-    await drawPosts();
-    try{
-      const a=await api("/v1/admin/social/accounts");
-      $("sacc").innerHTML=a.accounts.length?a.accounts.map(x=>"<label style='margin:0'><input type='checkbox' value='"+esc(x.id)+"' style='width:auto'> "+esc(x.platform)+" · "+esc(x.name)+"</label>").join(""):"<span class='mute'>No accounts connected in Zernio.</span>";
-    }catch(e){$("sacc").innerHTML="<span class='warn'>"+esc(e.message)+"</span>";}
-  },
-  async lilxv(){
-    const a=await api("/v1/admin/ai");
-    $("aistat").textContent=a.key_set?"Key saved.":"No key saved.";
-    table($("aiuse"),["Model","Kind","Calls","Input","Output","Cache read"],(a.usage||[]).map(u=>"<tr><td>"+esc(u.model)+"</td><td>"+esc(u.kind)+"</td><td>"+esc(u.calls)+"</td><td>"+esc(u.input_tokens)+"</td><td>"+esc(u.output_tokens)+"</td><td>"+esc(u.cache_read_tokens)+"</td></tr>"));
-    table($("aireports"),["When","Reason","Reply","Note"],(a.reports||[]).map(r=>"<tr><td>"+when(r.created_at)+"</td><td>"+esc(r.reason)+"</td><td>"+esc(r.excerpt)+"</td><td>"+esc(r.note)+"</td></tr>"));
-  },
-  async ads(){
-    const a=await api("/v1/admin/ads");
-    table($("ads"),["Advertiser","Headline","Package","Status","Shown","Clicks",""],a.ads.map(x=>"<tr><td>"+esc(x.advertiser)+"<div class='mute'>"+esc(x.email)+"</div></td><td>"+esc(x.headline)+"<div class='mute'>"+esc(x.body)+"</div></td><td>"+esc(x.package)+"</td><td>"+esc(x.status)+"</td><td>"+esc(x.impressions_served)+"/"+esc(x.impressions_bought)+"</td><td>"+esc(x.clicks)+"</td><td>"+(["pending_review","active","paused"].includes(x.status)?"<button data-ad='"+esc(x.ad_id)+"' data-ok='1'>Approve</button> <button data-ad='"+esc(x.ad_id)+"' data-ok='0'>Reject</button>":"")+"</td></tr>"));
-    $("ads").querySelectorAll("button[data-ad]").forEach(b=>b.onclick=busy(b,async()=>{await api("/v1/admin/ads/review",{method:"POST",json:{ad_id:b.dataset.ad,approve:b.dataset.ok==="1"}});say("Saved.",true);await LOAD.ads();}));
-  },
-  async users(){
-    const d=await api("/v1/admin/devices");
-    table($("devs"),["Installed","Install ID","Tier","Renders","Lil XV calls"],d.devices.map(x=>"<tr><td>"+when(x.created_at)+"</td><td><code>"+esc(x.id)+"</code></td><td><select data-dev='"+esc(x.id)+"'>"+TIERS.map(t=>"<option"+(t===x.tier?" selected":"")+">"+t+"</option>").join("")+"</select></td><td>"+esc(x.renders)+"</td><td>"+esc(x.lil_xv)+"</td></tr>"));
-    $("devs").querySelectorAll("select[data-dev]").forEach(s=>s.onchange=async()=>{
-      if(!confirm("Change this install to "+s.value+"? Only do this for someone who paid.")){await LOAD.users();return;}
-      try{await api("/v1/admin/tier",{method:"POST",json:{device_id:s.dataset.dev,tier:s.value}});say("Tier saved.",true);}catch(e){say(e.message);}
-    });
-  },
-};
-
-$("kcheck").onclick=busy($("kcheck"),async()=>{
-  const r=await api("/v1/admin/keys/check",{method:"POST"});
-  for(const [name,v] of Object.entries(r)){
-    const el=$("kt-"+name);if(!el)continue;
-    const extra=v.ok?[v.plan&&("plan "+v.plan),v.characters_left!=null&&(v.characters_left.toLocaleString()+" characters left"),v.remaining_quota!=null&&("quota "+v.remaining_quota),v.accounts!=null&&(v.accounts+" accounts"),v.note].filter(Boolean).join(", "):v.error;
-    el.className=v.ok?"ok":"bad";el.textContent=(v.ok?"Working":"Failed")+(extra?": "+extra:"");
+// ---------- Sign-in ----------
+const STATE = { me: null, view: "command" };
+async function showLogin(msg) {
+  const root = clear($("root"));
+  const cfg = await fetch("/admin/api/auth/config", { headers: { "x-xv-csrf": "1" } }).then((r) => r.json()).catch(() => ({}));
+  const err = h("p", { class: "bad", role: "alert" }, msg || "");
+  const stepBar = h("div", { class: "steps", "aria-hidden": "true" }, h("i", { class: "on" }), h("i", {}));
+  const box = h("div");
+  const card = h("div", { class: "card" }, h("div", { class: "brand", style: "padding:0 0 14px" }, h("div", { class: "crest" }, "XV"), h("div", {}, h("b", {}, "COMMAND CENTER"), h("small", {}, "XV INDUSTRIES LLC"))),
+    h("h1", {}, "Owner sign-in"), h("p", { class: "mute" }, "Two steps: who you are, then your passkey (Face ID, fingerprint, Windows Hello or a security key)."), stepBar, box, err);
+  root.append(h("div", { class: "login" }, card));
+  const next = async (r) => {
+    stepBar.lastChild.className = "on";
+    clear(box);
+    const label = r.next === "passkey_register" ? "Create my passkey" : "Use my passkey";
+    box.append(h("p", {}, r.next === "passkey_register" ? "First time here: save a passkey on this device. You'll use it every time you sign in." : "Confirm with your passkey."),
+      B(label, async () => {
+        if (r.next === "passkey_register") {
+          const response = await passkeyCreate(r.options);
+          await api("/auth/passkey/register", { method: "POST", json: { response, device_name: navigator.platform || "Passkey" } });
+        } else {
+          const response = await passkeyGet(r.options);
+          await api("/auth/passkey/login", { method: "POST", json: { response } });
+        }
+        boot();
+      }, "primary", { style: "width:100%" }));
+  };
+  if (cfg.google_client_id) {
+    const slot = h("div", { id: "gbtn", style: "min-height:44px" });
+    box.append(slot);
+    window.onGoogle = async (resp) => {
+      try { next(await api("/auth/start", { method: "POST", json: { method: "google", credential: resp.credential } })); }
+      catch (e) { err.textContent = e.message; }
+    };
+    const s = h("script", { src: "https://accounts.google.com/gsi/client", async: true });
+    s.onload = () => { google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: window.onGoogle, ux_mode: "popup" }); google.accounts.id.renderButton(slot, { theme: "filled_black", size: "large", shape: "pill", text: "signin_with", width: 320 }); };
+    document.head.append(s);
+  } else if (cfg.owner_set) {
+    const key = I({ type: "password", autocomplete: "current-password" });
+    box.append(field("Owner key (only until Google sign-in is set up)", key), h("div", { style: "height:12px" }),
+      B("Continue", async () => { next(await api("/auth/start", { method: "POST", json: { method: "owner_key", key: key.value } })); }, "primary", { style: "width:100%" }));
+  } else {
+    box.append(h("p", { class: "warn" }, "Add OWNER_EMAIL in the Worker's Variables first (Cloudflare → xv-cinematiq-api → Settings → Variables and Secrets)."));
   }
-  const ai=await api("/v1/admin/ai/check",{method:"POST"}).catch(e=>({ok:false,error:e.message}));
-  const el=$("kt-ANTHROPIC_API_KEY");if(el){el.className=ai.ok?"ok":"bad";el.textContent=ai.ok?"Working":"Failed: "+(ai.error||"");}
-});
-
-function drawTracks(list){
-  table($("tracks"),["#","Song","Play","On",""],list.map((t,i)=>"<tr><td>"+(i+1)+"</td><td>"+esc(t.title)+"<div class='mute'>"+esc(t.artist)+(t.uploaded?" · uploaded":" · linked")+"</div></td><td><audio controls preload='none' src='"+esc(t.url)+"' style='max-width:220px'></audio></td><td><button data-tog='"+t.id+"' class='"+(t.enabled?"on":"")+"'>"+(t.enabled?"On":"Off")+"</button></td><td><div class='row'><button data-up='"+i+"' "+(i?"":"disabled")+">↑</button><button data-dn='"+i+"' "+(i<list.length-1?"":"disabled")+">↓</button><button data-del='"+t.id+"'>Delete</button></div></td></tr>"));
-  const ids=list.map(t=>t.id);
-  const move=(i,j)=>async()=>{const n=ids.slice();[n[i],n[j]]=[n[j],n[i]];drawTracks((await api("/v1/admin/music/order",{method:"POST",json:{ids:n}})).tracks);};
-  $("tracks").querySelectorAll("button[data-up]").forEach(b=>b.onclick=busy(b,move(+b.dataset.up,+b.dataset.up-1)));
-  $("tracks").querySelectorAll("button[data-dn]").forEach(b=>b.onclick=busy(b,move(+b.dataset.dn,+b.dataset.dn+1)));
-  $("tracks").querySelectorAll("button[data-tog]").forEach(b=>b.onclick=busy(b,async()=>drawTracks((await api("/v1/admin/music/"+b.dataset.tog+"/toggle",{method:"POST"})).tracks)));
-  $("tracks").querySelectorAll("button[data-del]").forEach(b=>b.onclick=busy(b,async()=>{if(!confirm("Delete this song from the app? An uploaded file is removed too."))return;drawTracks((await api("/v1/admin/music/"+b.dataset.del,{method:"DELETE"})).tracks);}));
 }
-$("mup").onclick=busy($("mup"),async()=>{
-  const f=$("mfile").files[0],title=$("mtitle").value.trim();
-  if(!title||!f)throw new Error("Give the song a title and pick the file.");
-  if(f.size>24e6)throw new Error("That file is over 24 MB. Upload the MP3 version.");
-  $("mprog").textContent="Uploading "+(f.size/1e6).toFixed(1)+" MB…";
-  try{drawTracks((await api("/v1/admin/music/upload?title="+encodeURIComponent(title),{method:"POST",body:f,headers:{"content-type":f.type||"application/octet-stream"}})).tracks);say("Song added. Phones pick it up within a minute.",true);$("mtitle").value="";$("mfile").value="";}
-  finally{$("mprog").textContent="";}
-});
-$("ladd").onclick=busy($("ladd"),async()=>{drawTracks((await api("/v1/admin/music",{method:"POST",json:{title:$("ltitle").value,url:$("lurl").value}})).tracks);say("Song added.",true);});
 
-const AV={stock:[],all:[],picked:new Set()};
-function drawAvatars(){
-  AV.picked=new Set(AV.stock.map(a=>a.id));
-  $("avnow").innerHTML=AV.stock.length?"<div class='av'>"+AV.stock.map(a=>"<div><b>"+esc(a.name)+"</b><div class='mute'>"+esc(a.type)+"</div></div>").join("")+"</div>":"<p class='warn'>None picked yet. Customers can't render until you pick at least one.</p>";
-  filterAvatars();
+// ---------- Shell ----------
+const VIEWS = [
+  ["command", "◈", "Command", "overview"], ["vault", "⬢", "Identity Vault", "vault.read"], ["security", "⛨", "Security", "audit.read"],
+  ["launch", "✦", "Launch Room", "launch.manage"], ["partner", "◆", "Anthropic Desk", "partner.manage"], ["ops", "⚙", "Operations", "ops.manage"],
+  ["team", "♛", "Team & Passkeys", null],
+];
+async function boot() {
+  try { STATE.me = await api("/me"); } catch { return showLogin(); }
+  const root = clear($("root"));
+  const navEl = h("nav", { "aria-label": "Sections" });
+  for (const [k, ico, label, perm] of VIEWS) {
+    if (perm && !STATE.me.perms.includes(perm)) continue;
+    navEl.append(h("button", { type: "button", "data-v": k, onclick: () => go(k) }, h("span", { class: "ico", "aria-hidden": "true" }, ico), label));
+  }
+  root.append(h("div", { class: "shell" },
+    h("aside", {}, h("div", { class: "brand" }, h("div", { class: "crest" }, "XV"), h("div", {}, h("b", {}, "COMMAND CENTER"), h("small", {}, "XV INDUSTRIES LLC"))), navEl),
+    h("main", { id: "main" }, h("div", { class: "top", id: "top" }), h("div", { id: "view" }))));
+  let v = "command"; try { v = localStorage.getItem("xvview") || v; } catch {}
+  go(VIEWS.some((x) => x[0] === v && (!x[3] || STATE.me.perms.includes(x[3]))) ? v : VIEWS.find((x) => !x[3] || STATE.me.perms.includes(x[3]))[0]);
+  setInterval(drawTop, 30000);
 }
-function filterAvatars(){
-  const q=$("avq").value.trim().toLowerCase();
-  const list=AV.all.filter(a=>!a.marc&&(!q||a.name.toLowerCase().includes(q))).slice(0,120);
-  $("avlist").innerHTML=list.map(a=>"<label><input type='checkbox' data-id='"+esc(a.id)+"' "+(AV.picked.has(a.id)?"checked":"")+">"+(a.preview?"<img loading='lazy' alt='' src='"+esc(a.preview)+"'>":"")+"<div>"+esc(a.name)+"</div></label>").join("");
-  $("avlist").querySelectorAll("input[data-id]").forEach(c=>c.onchange=()=>{if(c.checked)AV.picked.add(c.dataset.id);else AV.picked.delete(c.dataset.id);});
+function drawTop() {
+  const t = $("top"); if (!t) return;
+  const ms = Date.parse("2027-01-01T01:00:00Z") - Date.now();
+  const cd = ms <= 0 ? "LIVE" : `Drop in ${Math.floor(ms / 864e5)}d ${Math.floor(ms % 864e5 / 36e5)}h ${Math.floor(ms % 36e5 / 6e4)}m`;
+  const title = (VIEWS.find((x) => x[0] === STATE.view) || [])[2] || "";
+  clear(t).append(h("h1", {}, title), h("span", { class: "chip goldc" }, cd),
+    h("span", { class: "chip" }, h("span", { class: "dot " + (STATE.me.step_up_fresh ? "on" : "") }), STATE.me.step_up_fresh ? "Passkey fresh" : "Passkey needed for sensitive steps"),
+    h("span", { class: "chip mono" }, STATE.me.role), B("Sign out", async () => { await api("/auth/logout", { method: "POST", json: {} }); showLogin("Signed out."); }, "small"));
 }
-$("avq").oninput=filterAvatars;
-$("avsave").onclick=busy($("avsave"),async()=>{
-  const byId=new Map([...AV.stock,...AV.all].map(a=>[a.id,a]));
-  const avatars=[...AV.picked].map(id=>byId.get(id)).filter(Boolean).map(a=>({id:a.id,name:a.name,type:a.type}));
-  const r=await api("/v1/admin/avatars",{method:"PUT",json:{avatars}});AV.stock=r.stock;drawAvatars();say("Stock avatars saved.",true);
-});
-
-async function drawRenders(){
-  const r=await api("/v1/admin/renders");
-  table($("renders"),["When","Title","Who","Status","Video"],r.renders.map(j=>"<tr><td>"+when(j.created_at)+"</td><td>"+esc(j.title)+"</td><td>"+(j.is_owner?"Owner":"Customer")+"<div class='mute'>"+esc(j.provider||"make")+"</div></td><td class='"+(j.status==="ready"?"ok":j.status==="failed"?"bad":"warn")+"'>"+esc(j.status)+(j.error?"<div class='mute'>"+esc(j.error)+"</div>":"")+"</td><td>"+(j.video_url?"<a style='color:var(--gold)' target='_blank' rel='noopener' href='"+esc(j.video_url)+"'>Open</a> <button data-use='"+esc(j.video_url)+"'>Post</button>":(j.is_owner&&j.device_id==="dev_000000000000000000000000"&&!["ready","failed"].includes(j.status)?"<button data-chk='"+esc(j.id)+"'>Check</button>":""))+"</td></tr>"));
-  $("renders").querySelectorAll("button[data-use]").forEach(b=>b.onclick=()=>{$("svideo").value=b.dataset.use;show("social");});
-  $("renders").querySelectorAll("button[data-chk]").forEach(b=>b.onclick=busy(b,async()=>{await api("/v1/admin/renders/"+b.dataset.chk);await drawRenders();}));
+function go(v) {
+  STATE.view = v; try { localStorage.setItem("xvview", v); } catch {}
+  document.querySelectorAll("nav button").forEach((b) => { if (b.dataset.v === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  drawTop();
+  const view = clear($("view")); view.append(h("div", { class: "card" }, skel(4)));
+  (VIEW_FN[v] || (() => {}))(view).catch((e) => { clear(view).append(h("div", { class: "card" }, h("p", { class: "bad" }, e.message))); });
 }
-$("rref").onclick=busy($("rref"),drawRenders);
-$("rgo").onclick=busy($("rgo"),async()=>{
-  const body={title:$("rtitle").value,script:$("rscript").value};
-  if($("ravatar").value)body.avatar_id=$("ravatar").value;
-  if(!confirm("Start this render? It uses HeyGen and ElevenLabs credits."))return;
-  const j=await api("/v1/admin/renders",{method:"POST",json:body});
-  say("Render started ("+j.status+"). Tap Check in a few minutes.",true);await drawRenders();
-});
 
-async function drawPosts(){
-  const p=await api("/v1/admin/social/posts");
-  table($("sposts"),["When","Caption","Accounts","Status","Links"],p.posts.map(x=>"<tr><td>"+when(x.created_at)+(x.scheduled_for?"<div class='mute'>for "+esc(x.scheduled_for)+" CT</div>":"")+"</td><td>"+esc(String(x.caption).slice(0,140))+"</td><td>"+esc(x.accounts.map(a=>a.platform).join(", "))+"</td><td>"+esc(x.status)+"</td><td>"+x.links.filter(l=>l.url).map(l=>"<a style='color:var(--gold)' target='_blank' rel='noopener' href='"+esc(l.url)+"'>"+esc(l.platform)+"</a>").join(" ")+"</td></tr>"));
+// ---------- Command overview ----------
+const VIEW_FN = {};
+VIEW_FN.command = async (view) => {
+  const o = await api("/overview");
+  const l = o.launch || {}, t = l.tiers || {};
+  const tiles = [["Installs", l.installs, "g"], ["New today", l.installs_today, "c"], ["Lite", t.LITE_FREE || 0], ["Creator Supreme", t.CREATOR_SUPREME_500 || 0], ["Enterprise", t.ENTERPRISE_2500 || 0],
+    ["Lil XV chats today", (l.lil_xv_today || {}).chat || 0, "c"], ["Renders today", l.renders_today], ["Waitlist", o.waitlist, "g"], ["Vault records", (o.vault || {}).active || 0], ["Shredded", (o.vault || {}).shredded || 0]];
+  const sw = o.switches;
+  const swRow = (label, on, goodWhenOn) => h("div", { class: "switch" }, h("span", { class: "dot " + ((on === goodWhenOn) ? "on" : "off") }), h("div", { class: "t" }, h("b", {}, label), h("span", {}, on ? "ON" : "OFF")));
+  clear(view).append(
+    h("div", { class: "card" }, h("h2", {}, "Executive overview"), h("div", { class: "grid" }, tiles.map(([a, b, c]) => h("div", { class: "tile " + (c || "") }, h("b", {}, num(b)), h("span", {}, a))))),
+    h("div", { class: "cols" },
+      h("div", { class: "card" }, h("h2", {}, "Switches"), h("div", { class: "grid", style: "grid-template-columns:1fr" }, swRow("Public launch", sw.public_launch, true), swRow("AI kill switch", sw.ai_kill, false), swRow("Vault lockdown", sw.vault_lockdown, false))),
+      h("div", { class: "card" }, h("h2", {}, "Alerts"), o.anomalies.length ? o.anomalies.map((a) => h("p", { class: a.level === "high" ? "bad" : "warn" }, "⚠ " + a.text)) : h("p", { class: "ok" }, "No alerts in the last hour."),
+        h("h3", {}, "Audit chain head"), o.audit_head ? h("p", { class: "mono mute" }, `#${o.audit_head.seq} · ${o.audit_head.hash.slice(0, 24)}…`) : h("p", { class: "mute" }, "No entries yet."))),
+    h("div", { class: "cols" },
+      h("div", { class: "card" }, h("h2", {}, "Lil XV usage (30 days)"), h("div", { class: "grid" },
+        h("div", { class: "tile c" }, h("b", {}, num(o.ai.tokens_30d.input)), h("span", {}, "Input tokens")), h("div", { class: "tile c" }, h("b", {}, num(o.ai.tokens_30d.output)), h("span", {}, "Output tokens")),
+        h("div", { class: "tile e" }, h("b", {}, num(o.ai.tokens_30d.cache)), h("span", {}, "Cache reads (cheap)"))), h("p", { class: o.ai.key_set ? "ok" : "bad" }, o.ai.key_set ? "Claude key saved." : "No Claude key.")),
+      h("div", { class: "card" }, h("h2", {}, "Provider keys"), o.keys.keys.map((k) => h("p", {}, h("span", { class: k.set ? "ok" : "bad" }, k.set ? "● " : "○ "), k.label)), h("p", { class: "mute" }, "Renders: " + o.keys.render_path))));
+};
+
+// ---------- Identity vault ----------
+const FIELD_LABELS = { full_name: "Full name", street_address: "Street address", city_state_zip: "City, state, ZIP", date_of_birth: "Date of birth", email: "Email", ssn: "SSN" };
+const REASONS = [["KYC_REVIEW", "KYC review"], ["SUPPORT_DISPUTE", "Support dispute"], ["LEGAL_COMPLIANCE", "Legal / compliance"]];
+VIEW_FN.vault = async (view) => {
+  const can = (p) => STATE.me.perms.includes(p);
+  const list = h("div");
+  const q = I({ placeholder: "Full email, last 4 of SSN, or account id", "aria-label": "Search the vault" });
+  const search = async () => { clear(list).append(skel()); const r = await api("/vault?q=" + encodeURIComponent(q.value.trim())); drawRecords(list, r.records); };
+  q.addEventListener("keydown", (e) => { if (e.key === "Enter") search().catch((x) => toast(x.message, true)); });
+  clear(view).append(h("div", { class: "card" }, h("h2", {}, "Secure account vault"),
+    h("p", { class: "mute" }, "Masked by default. Full values need a reason, a fresh passkey check and disappear after 30 seconds. Every look is written to the audit ledger."),
+    h("div", { class: "row" }, h("div", { class: "spacer" }, q), B("Search", search, "primary"), can("vault.export") && B("Masked CSV", () => download("/vault/export.csv", "xv-vault-masked.csv"))), h("div", { style: "height:12px" }), list));
+  await search();
+  if (can("vault.write")) view.append(createForm(search));
+  if (can("vault.export")) view.append(await exportsCard());
+  if (can("vault.shred")) view.append(await dsrCard());
+  if (can("vault.keys")) view.append(await keysCard());
+};
+function drawRecords(el, recs) {
+  clear(el).append(table(["Account", "Name", "Email", "SSN", "DOB", "Address", ""], recs.map((r) => h("tr", {},
+    h("td", { class: "mono" }, r.account_id.slice(0, 13) + "…", r.status !== "active" ? h("div", { class: "bad" }, r.status) : null),
+    h("td", {}, r.full_name), h("td", {}, r.email), h("td", { class: "mono" }, r.ssn), h("td", { class: "mono" }, r.date_of_birth), h("td", {}, r.street_address, h("div", { class: "mute" }, r.city_state_zip)),
+    h("td", {}, r.status === "active" ? B("Open", async () => openRecord(r), "small") : null))), "No records match."));
 }
-$("spost").onclick=busy($("spost"),async()=>{
-  const ids=[...$("sacc").querySelectorAll("input:checked")].map(c=>c.value);
-  const body={video_url:$("svideo").value.trim(),caption:$("scap").value,ai:$("sai").checked,account_ids:ids,schedule_at:$("swhen").value,request_id:crypto.randomUUID()};
-  if(!body.video_url||!body.caption||!ids.length)throw new Error("Add the video link, a caption and at least one account.");
-  const where=[...$("sacc").querySelectorAll("input:checked")].map(c=>c.parentElement.textContent.trim()).join("\n");
-  if(!confirm((body.schedule_at?"Schedule for "+body.schedule_at+" CT":"Post NOW")+" to:\n"+where+"\n\nThis is public and can't be undone from here."))return;
-  const r=await api("/v1/admin/social/post",{method:"POST",json:body});
-  say("Sent to Zernio: "+r.status+".",true);await drawPosts();
-});
+function openRecord(r) {
+  const can = (p) => STATE.me.perms.includes(p);
+  const close = () => veil.remove();
+  const body = h("div");
+  const veil = h("div", { class: "veil", role: "dialog", "aria-modal": "true", "aria-label": "Vault record", onclick: (e) => { if (e.target === veil) close(); } },
+    h("div", { class: "modal" }, h("div", { class: "row" }, h("h2", { class: "gold", style: "flex:1" }, "Record"), B("Close", close, "small")), h("p", { class: "mono mute" }, r.account_id), body));
+  for (const f of Object.keys(FIELD_LABELS)) {
+    body.append(h("div", { class: "switch", style: "margin:8px 0" }, h("div", { class: "t" }, h("span", {}, FIELD_LABELS[f]), h("b", { class: f === "ssn" || f === "date_of_birth" ? "mono" : "" }, r[f])),
+      can("vault.reveal") ? B("Reveal", () => revealFlow(r.account_id, f), "small") : null));
+  }
+  if (can("vault.write")) {
+    const sel = h("select", { class: "i" }, Object.entries(FIELD_LABELS).map(([k, v]) => h("option", { value: k }, v)));
+    const val = I({ placeholder: "New value" });
+    body.append(h("h3", {}, "Correct a field"), field("Field", sel), field("New value", val), h("div", { style: "height:10px" }),
+      B("Save change", async () => { const up = await api("/vault/" + r.account_id, { method: "PATCH", json: { [sel.value]: val.value } }); toast("Saved. Re-encrypted.", false); close(); openRecord(up); }, "primary"));
+  }
+  if (can("vault.shred")) {
+    const until = I({ type: "date" });
+    const hold = h("input", { type: "checkbox", checked: r.legal_hold });
+    body.append(h("h3", {}, "Retention"), field("Delete automatically after", until), h("label", { class: "f" }, hold, " Legal hold (never delete)"),
+      B("Save retention", async () => { await api("/vault/" + r.account_id + "/retention", { method: "POST", json: { retention_until: until.value || null, legal_hold: hold.checked } }); toast("Retention saved."); }, "small"),
+      h("h3", { class: "bad" }, "Crypto-shred (permanent)"),
+      h("p", { class: "mute" }, "Destroys this record's key. The data can never be read again. Only the account id remains."),
+      B("Shred this record", async () => {
+        const reason = prompt("Reason: type DSR_DELETE (customer asked) or LEGAL_COMPLIANCE");
+        if (!reason) return;
+        const confirmId = prompt("Type the full account id to confirm:\n" + r.account_id);
+        if (confirmId !== r.account_id) return toast("Not shredded: the id didn't match.", true);
+        await api("/vault/" + r.account_id + "/shred", { method: "POST", json: { reason: reason.trim().toUpperCase(), confirm: confirmId } });
+        toast("Shredded."); close(); go("vault");
+      }, "danger"));
+  }
+  document.body.append(veil);
+}
+function revealFlow(accountId, f) {
+  const sel = h("select", { class: "i" }, h("option", { value: "" }, "Choose a reason…"), REASONS.map(([k, v]) => h("option", { value: k }, v)));
+  const out = h("div");
+  const close = () => { clear(out); veil.remove(); };
+  const veil = h("div", { class: "veil", role: "dialog", "aria-modal": "true", "aria-label": "Reveal " + FIELD_LABELS[f] },
+    h("div", { class: "modal" }, h("h2", { class: "gold" }, "Reveal " + FIELD_LABELS[f]),
+      h("p", { class: "mute" }, "This is logged with your name, the reason and the time. The value hides itself after 30 seconds and can't be copied."),
+      field("Reason", sel), h("div", { style: "height:12px" }), out,
+      h("div", { class: "row", style: "margin-top:12px" }, B("Reveal", async () => {
+        if (!sel.value) throw new Error("Choose a reason.");
+        const r = await api("/vault/" + accountId + "/reveal", { method: "POST", json: { field: f, reason: sel.value } });
+        let left = r.expires_in;
+        const box = h("div", { class: "reveal", "aria-live": "polite" }, r.value);
+        box.addEventListener("copy", (e) => { e.preventDefault(); toast("Copying vault values is turned off.", true); });
+        box.addEventListener("contextmenu", (e) => e.preventDefault());
+        const ring = h("div", { class: "ring", "data-t": left, style: "--p:100" });
+        clear(out).append(h("div", { class: "row" }, h("div", { class: "spacer" }, box), ring));
+        const t = setInterval(() => {
+          left--; ring.setAttribute("data-t", Math.max(left, 0)); ring.style.setProperty("--p", Math.max(0, left / r.expires_in * 100));
+          if (left <= 0) { clearInterval(t); box.textContent = "••••••••"; box.classList.add("blur"); setTimeout(close, 800); }
+        }, 1000);
+      }, "primary"), B("Cancel", async () => close()))));
+  document.body.append(veil);
+}
+function createForm(after) {
+  const inputs = {
+    full_name: I({ autocomplete: "off" }), street_address: I(), city_state_zip: I({ placeholder: "Oklahoma City, OK 73102" }),
+    date_of_birth: I({ type: "date" }), email: I({ type: "email" }), ssn: I({ inputmode: "numeric", placeholder: "123-45-6789", type: "password" }),
+  };
+  return h("div", { class: "card" }, h("h2", {}, "Add an account record"), h("p", { class: "mute" }, "Each field is encrypted on its own with this record's key before it's saved."),
+    h("div", { class: "cols" }, Object.entries(inputs).map(([k, el]) => h("div", {}, field(FIELD_LABELS[k], el)))), h("div", { style: "height:12px" }),
+    B("Encrypt and save", async () => {
+      const body = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value]));
+      const r = await api("/vault", { method: "POST", json: body });
+      Object.values(inputs).forEach((el) => el.value = "");
+      toast("Saved as " + r.account_id); await after();
+    }, "primary"));
+}
+async function exportsCard() {
+  const r = await api("/vault/exports");
+  const sel = h("select", { class: "i" }, REASONS.map(([k, v]) => h("option", { value: k }, v)));
+  return h("div", { class: "card" }, h("h2", {}, "Unmasked exports (two-person rule)"),
+    h("p", { class: "mute" }, "Full-value exports are blocked unless a second admin approves. The requester then has 15 minutes to download once."),
+    h("div", { class: "row" }, h("div", { class: "spacer" }, sel), B("Request unmasked export", async () => { await api("/vault/exports", { method: "POST", json: { reason: sel.value } }); toast("Requested. Another admin must approve."); go("vault"); })),
+    h("div", { style: "height:12px" }),
+    table(["Requested", "By", "Reason", "Status", ""], r.requests.map((x) => h("tr", {}, h("td", {}, fmtTime(x.created_at)), h("td", {}, x.requested_by), h("td", {}, x.reason), h("td", {}, x.status, x.approved_by ? h("div", { class: "mute" }, "by " + x.approved_by) : null),
+      h("td", {}, x.status === "pending" && x.requested_by !== STATE.me.email && STATE.me.perms.includes("vault.approve") ? B("Approve", async () => { await api(`/vault/exports/${x.id}/approve`, { method: "POST", json: {} }); go("vault"); }, "small") : null,
+        x.status === "approved" && x.requested_by === STATE.me.email ? B("Download", () => download(`/vault/exports/${x.id}/download`, "xv-vault-UNMASKED.csv", "POST", {}), "small") : null)))));
+}
+async function dsrCard() {
+  const r = await api("/vault/dsr");
+  const type = h("select", { class: "i" }, ["ACCESS", "DELETE", "CORRECT", "OPT_OUT"].map((t) => h("option", {}, t)));
+  const acct = I({ placeholder: "acct_… (optional)" }), note = I({ placeholder: "Who asked, how" });
+  return h("div", { class: "card" }, h("h2", {}, "Privacy requests (GDPR / CCPA)"),
+    h("div", { class: "cols" }, h("div", {}, field("Type", type)), h("div", {}, field("Account id", acct)), h("div", {}, field("Note", note))), h("div", { style: "height:10px" }),
+    B("Log request", async () => { await api("/vault/dsr", { method: "POST", json: { type: type.value, account_id: acct.value.trim() || undefined, note: note.value } }); go("vault"); }),
+    h("div", { style: "height:12px" }),
+    table(["Type", "Account", "Received", "Due", "Status", ""], r.requests.map((d) => h("tr", {}, h("td", {}, d.type), h("td", { class: "mono" }, d.account_id || "—"), h("td", {}, fmtTime(d.received_at)),
+      h("td", { class: d.status === "open" && d.due_at < Date.now() + 7 * 864e5 ? "warn" : "" }, fmtTime(d.due_at)), h("td", {}, d.status, d.outcome ? h("div", { class: "mute" }, d.outcome) : null),
+      h("td", {}, d.status === "open" ? B("Close", async () => { const o = prompt("What was done?"); if (!o) return; await api(`/vault/dsr/${d.id}/close`, { method: "POST", json: { outcome: o } }); go("vault"); }, "small") : null)))));
+}
+async function keysCard() {
+  const k = await api("/vault/keys");
+  return h("div", { class: "card" }, h("h2", {}, "Encryption keys"),
+    h("div", { class: "grid" }, h("div", { class: "tile g" }, h("b", {}, "v" + k.active_version), h("span", {}, "Active key")), h("div", { class: "tile" }, h("b", {}, k.versions_available.map((v) => "v" + v).join(", ") || "none"), h("span", {}, "Keys on the server")),
+      h("div", { class: "tile " + (k.rotation_due ? "r" : "e") }, h("b", {}, k.key_age_days == null ? "—" : k.key_age_days + "d"), h("span", {}, k.rotation_due ? "Rotation due" : "Key age")),
+      h("div", { class: "tile " + (k.search_key_set ? "e" : "r") }, h("b", {}, k.search_key_set ? "Set" : "Missing"), h("span", {}, "Search key"))),
+    h("p", { class: "mute" }, "To rotate: add VAULT_KEK_V" + (k.active_version + 1) + " as a Worker secret, set VAULT_KEK_ACTIVE to " + (k.active_version + 1) + ", then re-wrap."),
+    h("div", { class: "row" }, B("Re-wrap all record keys to the active key", async () => { const r = await api("/vault/keys/rewrap", { method: "POST", json: {} }); toast(`Re-wrapped ${r.rewrapped} keys.`); go("vault"); }),
+      B("Show recovery keys (owner)", async () => {
+        if (!confirm("Show the vault recovery keys? Write them on paper and keep them somewhere safe and offline. Never photograph, email or text them. This is logged.")) return;
+        const r = await api("/vault/keys/recovery", { method: "POST", json: {} });
+        const box = h("div", { class: "reveal", style: "font-size:13px;text-align:left;word-break:break-all" }, `${r.kek_name}\n${r.kek}\n\n${r.pepper_name}\n${r.pepper}`);
+        box.style.whiteSpace = "pre-wrap";
+        box.addEventListener("copy", (e) => e.preventDefault());
+        const veil = h("div", { class: "veil", role: "dialog", "aria-modal": "true", "aria-label": "Recovery keys" }, h("div", { class: "modal" }, h("h2", { class: "gold" }, "Vault recovery keys"),
+          h("p", { class: "mute" }, "Write these down by hand. Without them, if Cloudflare ever loses the secret, the vault can't be read. Hides in 60 seconds."), box, h("div", { style: "height:12px" }), B("Done", async () => veil.remove(), "primary")));
+        document.body.append(veil); setTimeout(() => veil.remove(), r.expires_in * 1000);
+      }, "danger")));
+}
 
-$("aicheck").onclick=busy($("aicheck"),async()=>{const r=await api("/v1/admin/ai/check",{method:"POST"});$("aistat").className=r.ok?"ok":"bad";$("aistat").textContent=r.ok?"Working: "+(r.reply||""):"Failed: "+(r.error||"");});
+// ---------- Security ----------
+VIEW_FN.security = async (view) => {
+  const can = (p) => STATE.me.perms.includes(p);
+  const [audit, anom] = await Promise.all([api("/audit"), api("/anomalies")]);
+  const filter = h("select", { class: "i" }, h("option", { value: "" }, "All actions"), ["LOGIN", "LOGIN_FAILED", "STEP_UP", "REVEAL", "REVEAL_DENIED", "CREATE", "UPDATE", "DELETE", "EXPORT", "EXPORT_REQUESTED", "EXPORT_APPROVED", "AI_KILL_ON", "VAULT_LOCK_ON", "PUBLIC_LAUNCH_ON", "SETTING_CHANGED", "SOCIAL_POSTED"].map((a) => h("option", {}, a)));
+  const tl = h("div");
+  const drawAudit = (rows) => clear(tl).append(table(["When", "Who", "Action", "Target", "Reason", "Hash"], rows.map((r) => h("tr", {}, h("td", {}, fmtTime(r.at), h("div", { class: "mono mute" }, "#" + r.seq)), h("td", {}, r.actor, h("div", { class: "mute" }, r.actor_role || "")),
+    h("td", { class: /FAILED|DENIED|DELETE|KILL|LOCK/.test(r.action) ? "bad" : r.action === "REVEAL" ? "warn" : "" }, r.action), h("td", { class: "mono" }, [r.target, r.field].filter(Boolean).join(" · ") || "—"), h("td", {}, r.reason || ""), h("td", { class: "mono mute" }, r.hash.slice(0, 10))))));
+  filter.onchange = async () => drawAudit((await api("/audit?action=" + encodeURIComponent(filter.value))).rows);
+  const verifyOut = h("span", { class: "mute" });
+  clear(view).append(
+    h("div", { class: "card" }, h("h2", {}, "Alerts"), anom.alerts.length ? anom.alerts.map((a) => h("p", { class: a.level === "high" ? "bad" : "warn" }, "⚠ " + a.text)) : h("p", { class: "ok" }, "Quiet. No alerts in the last hour.")),
+    can("security.manage") ? await switchesCard() : null,
+    h("div", { class: "card" }, h("h2", {}, "Immutable audit ledger"),
+      h("div", { class: "row" }, h("div", { class: "spacer" }, filter), B("Verify the chain", async () => { const v = await api("/audit/verify"); verifyOut.className = v.ok ? "ok" : "bad"; verifyOut.textContent = v.ok ? `✓ ${num(v.rows)} rows intact` : `✗ Chain broken at #${v.broken_at}`; }), verifyOut),
+      h("div", { style: "height:12px" }), tl),
+    can("security.manage") ? await sessionsCard() : null);
+  drawAudit(audit.rows);
+};
+async function switchesCard() {
+  const s = await api("/switches");
+  const row = (name, label, desc, dangerOn) => h("div", { class: "switch" }, h("span", { class: "dot " + (s[name] ? (dangerOn ? "off" : "on") : (dangerOn ? "on" : "off")) }), h("div", { class: "t" }, h("b", {}, label), h("span", {}, desc)),
+    B(s[name] ? "Turn OFF" : "Turn ON", async () => {
+      if (!confirm(`${s[name] ? "Turn OFF" : "Turn ON"}: ${label}?`)) return;
+      await api("/switches/" + name, { method: "POST", json: { on: !s[name] } }); toast(label + " updated."); go("security");
+    }, s[name] ? "" : "danger"));
+  return h("div", { class: "card" }, h("h2", {}, "Emergency switches"), h("p", { class: "mute" }, "Each flip needs a fresh passkey check and is written to the ledger."),
+    h("div", { class: "grid", style: "grid-template-columns:1fr" }, row("ai_kill", "AI kill switch", "Stops every Lil XV chat and tool for every user right away.", true), row("vault_lockdown", "Vault lockdown", "Freezes the identity vault: no search, reveal, edit or export.", true)));
+}
+async function sessionsCard() {
+  const r = await api("/sessions");
+  return h("div", { class: "card" }, h("h2", {}, "Active sessions"),
+    table(["Who", "Started", "Last seen", "Device", ""], r.sessions.map((x) => h("tr", {}, h("td", {}, x.email), h("td", {}, fmtTime(x.created_at)), h("td", {}, fmtTime(x.last_seen_at)), h("td", { class: "mute" }, String(x.ua || "").slice(0, 60)),
+      h("td", {}, B("Revoke", async () => { await api(`/sessions/${x.id}/revoke`, { method: "POST", json: {} }); go("security"); }, "small danger"))))),
+    h("div", { style: "height:10px" }), B("Sign out every other session", async () => { await api("/sessions/revoke-others", { method: "POST", json: {} }); go("security"); }, "danger"));
+}
 
-if(KEY)api("/v1/admin/keys").then(start).catch(()=>signOut());
+// ---------- Launch room ----------
+VIEW_FN.launch = async (view) => {
+  const r = await api("/launch");
+  const wl = await api("/waitlist");
+  const live = r.switches.public_launch;
+  const goLive = h("div", { class: "switch" }, h("span", { class: "dot " + (live ? "on" : "off") }), h("div", { class: "t" }, h("b", {}, live ? "PUBLIC LIVE" : "PRIVATE STEALTH"), h("span", {}, live ? "Renders and sign-ups are open to everyone." : "Only testers. Flip this at 7 PM CT on Dec 31.")),
+    B(live ? "Go back to Stealth" : "Go Public", async () => {
+      if (!live) { const c = prompt('Type GO LIVE to open XV Cinematiq to the public.'); if (c !== "GO LIVE") return; await api("/switches/public_launch", { method: "POST", json: { on: true, confirm: "GO LIVE" } }); }
+      else { if (!confirm("Lock back to Private Stealth?")) return; await api("/switches/public_launch", { method: "POST", json: { on: false } }); }
+      toast("Launch switch updated."); go("launch");
+    }, live ? "" : "primary"));
+  const done = r.checklist.filter((i) => i.done).length;
+  const wlUrl = I({ value: r.links.waitlist_url || "", placeholder: "https://…/pages/cinematiq-vip" }), store = I({ value: r.links.store_url || "", placeholder: "https://play.google.com/store/apps/details?id=…" });
+  const msg = (label, text) => h("div", { class: "switch", style: "margin:8px 0" }, h("div", { class: "t" }, h("b", {}, label), h("span", {}, text)), B("Copy", async () => { await navigator.clipboard.writeText(text); toast("Copied."); }, "small"));
+  const email = I({ type: "email", placeholder: "fan@example.com" }), name = I({ placeholder: "Name (optional)" });
+  clear(view).append(
+    h("div", { class: "card" }, h("h2", {}, "Dec 31 drop"), goLive),
+    h("div", { class: "cols" },
+      h("div", { class: "card" }, h("h2", {}, `Checklist · ${done}/${r.checklist.length}`), r.checklist.map((i) => h("label", { class: "switch", style: "margin:6px 0;cursor:pointer" },
+        h("input", { type: "checkbox", checked: i.done, style: "width:20px;height:20px", onchange: async () => { try { await api("/launch/checklist/" + i.id, { method: "POST", json: {} }); } catch (e) { toast(e.message, true); } } }), h("span", { class: "t" }, i.text)))),
+      h("div", { class: "card" }, h("h2", {}, "Links and messages"), field("Waitlist link", wlUrl), field("Store link (after launch)", store), h("div", { style: "height:10px" }),
+        B("Save links", async () => { await api("/launch/links", { method: "PUT", json: { waitlist_url: wlUrl.value, store_url: store.value } }); toast("Saved."); go("launch"); }),
+        h("h3", {}, "Ready to send"), msg("Reply to INVITE comments", r.messages.invite_reply), msg("Dec 30 · 24-hour warning", r.messages.warning_24h), msg("Dec 31 · We're live", r.messages.go_live))),
+    h("div", { class: "card" }, h("h2", {}, `VIP waitlist · ${num(Object.values(wl.counts).reduce((a, b) => a + b, 0))}`),
+      h("p", { class: "mute" }, "Emails are encrypted. The list shows masks; the masked CSV is safe to share."),
+      h("div", { class: "cols" }, h("div", {}, field("Email", email)), h("div", {}, field("Name", name))), h("div", { style: "height:10px" }),
+      h("div", { class: "row" }, B("Add to waitlist", async () => { await api("/waitlist", { method: "POST", json: { email: email.value, name: name.value } }); toast("Added."); go("launch"); }, "primary"),
+        B("Masked CSV", () => download("/waitlist.csv", "xv-waitlist-masked.csv")),
+        STATE.me.perms.includes("admins.manage") ? B("Get emails for the launch email", async () => {
+          const reason = prompt("Reason code: LEGAL_COMPLIANCE, SUPPORT_DISPUTE or KYC_REVIEW", "LEGAL_COMPLIANCE"); if (!reason) return;
+          const r2 = await api("/waitlist/emails", { method: "POST", json: { reason: reason.trim().toUpperCase() } });
+          await navigator.clipboard.writeText(r2.emails.join(", ")); toast(`${r2.emails.length} emails copied for BCC. Logged.`);
+        }) : null),
+      h("div", { style: "height:12px" }),
+      table(["Joined", "Email", "Name", "From", "Status", ""], wl.entries.map((e) => h("tr", {}, h("td", {}, fmtTime(e.created_at)), h("td", {}, e.email_mask), h("td", {}, e.name_mask || ""), h("td", {}, e.source || ""), h("td", {}, e.status),
+        h("td", {}, e.status === "waiting" ? B("Mark invited", async () => { await api(`/waitlist/${e.id}/invite`, { method: "POST", json: {} }); go("launch"); }, "small") : null))))));
+};
+
+// ---------- Anthropic desk ----------
+VIEW_FN.partner = async (view) => {
+  const r = await api("/partner");
+  const deal = r.deals.find((d) => d.partner.toLowerCase().includes("anthropic")) || {};
+  const f = {
+    partner: I({ value: deal.partner || "Anthropic" }), stage: h("select", { class: "i" }, r.stages.map((s) => h("option", { value: s, selected: s === (deal.stage || "drafting") }, s.replace(/_/g, " ")))),
+    contact: I({ value: deal.contact || "", placeholder: "Who you're talking to" }), channel: I({ value: deal.channel || "claude.com/contact-sales · partnerportal.anthropic.com" }),
+    term_months: I({ type: "number", value: deal.term_months || 36, min: 1, max: 120 }),
+    offer: h("textarea", { class: "i" }), ask: h("textarea", { class: "i" }), revenue_split: I({ value: deal.revenue_split || "" }),
+    tools: h("textarea", { class: "i", placeholder: "One per line" }), notes: h("textarea", { class: "i" }), next_step: I({ value: deal.next_step || "" }), next_date: I({ type: "date", value: deal.next_date || "" }),
+  };
+  f.offer.value = deal.offer || "XV Cinematiq Enterprise-level access for Anthropic for 36 months.";
+  f.ask.value = deal.ask || "API keys to power Lil XV on every tier, and co-developed custom software.";
+  f.tools.value = (deal.tools || []).join("\n"); f.notes.value = deal.notes || "";
+  const L = { partner: "Partner", stage: "Stage", contact: "Contact", channel: "Where to reach them", term_months: "Term (months)", offer: "What XV offers", ask: "What XV asks for", revenue_split: "Revenue split", tools: "Tools requested", notes: "Notes", next_step: "Next step", next_date: "Next step date" };
+  const pitch = () => [`Partnership proposal from XV Industries LLC`, ``, `Offer: ${f.offer.value}`, `Request: ${f.ask.value}`, f.revenue_split.value ? `Revenue split: ${f.revenue_split.value}` : null, `Term: ${f.term_months.value} months`,
+    f.tools.value.trim() ? `Tools we'd like to use: ${f.tools.value.trim().split(/\n+/).join(", ")}` : null, ``, `Reply to: ${r.inbox || "(set COMPANY_EMAIL in the Worker variables)"}`].filter((x) => x !== null).join("\n");
+  clear(view).append(
+    h("div", { class: "card" }, h("h2", {}, "Anthropic 36-month partnership"), h("p", { class: "mute" }, "Track the deal, export a non-binding term sheet for legal review, and copy a clean pitch. Inbox: ", r.inbox || "set COMPANY_EMAIL in the Worker variables"),
+      h("div", { class: "cols" }, Object.entries(f).map(([k, el]) => h("div", {}, field(L[k], el)))), h("div", { style: "height:12px" }),
+      h("div", { class: "row" }, B("Save deal", async () => {
+        const body = { partner: f.partner.value, stage: f.stage.value, contact: f.contact.value, channel: f.channel.value, term_months: Number(f.term_months.value), offer: f.offer.value, ask: f.ask.value,
+          revenue_split: f.revenue_split.value, tools: f.tools.value.split(/\n+/).map((x) => x.trim()).filter(Boolean), notes: f.notes.value, next_step: f.next_step.value, next_date: f.next_date.value };
+        await api(deal.id ? "/partner/" + deal.id : "/partner", { method: deal.id ? "PUT" : "POST", json: body }); toast("Deal saved."); go("partner");
+      }, "primary"), deal.id ? B("Download term sheet (JSON)", () => download(`/partner/${deal.id}/termsheet`, `term-sheet-${deal.id}.json`)) : null,
+        B("Copy pitch text", async () => { await navigator.clipboard.writeText(pitch()); toast("Pitch copied."); }))),
+    h("div", { class: "card" }, h("h2", {}, "All deals"), table(["Partner", "Stage", "Next step", "Updated"], r.deals.map((d) => h("tr", {}, h("td", {}, d.partner), h("td", { class: "gold" }, d.stage.replace(/_/g, " ")), h("td", {}, d.next_step || "", d.next_date ? h("div", { class: "mute" }, d.next_date) : null), h("td", {}, fmtTime(d.updated_at)))))));
+};
+
+// ---------- Operations ----------
+VIEW_FN.ops = async (view) => {
+  const [k, music, av, rend, devs] = await Promise.all([api("/ops/keys"), api("/ops/music"), api("/ops/avatars"), api("/ops/renders"), api("/ops/devices")]);
+  const keyResults = h("div");
+  const mTitle = I({ placeholder: "Mi$ta1500 — Walk Alone" }), mFile = h("input", { class: "i", type: "file", accept: ".mp3,.m4a,audio/mpeg,audio/mp4" });
+  const picked = new Set(av.stock.map((a) => a.id));
+  const avq = I({ placeholder: "Search HeyGen avatars" });
+  const avList = h("div", { class: "grid" });
+  const drawAv = () => clear(avList).append((av.heygen || []).filter((a) => !a.marc && (!avq.value || a.name.toLowerCase().includes(avq.value.toLowerCase()))).slice(0, 90).map((a) =>
+    h("label", { class: "tile", style: "cursor:pointer" }, h("input", { type: "checkbox", checked: picked.has(a.id), onchange: (e) => e.target.checked ? picked.add(a.id) : picked.delete(a.id) }), " ", a.name,
+      safeUrl(a.preview) ? h("img", { src: safeUrl(a.preview), alt: "", loading: "lazy", style: "width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;margin-top:6px" }) : null)));
+  avq.oninput = drawAv;
+  const rt = I({ placeholder: "Title" }), rs = h("textarea", { class: "i", placeholder: "Script" });
+  const sv = I({ placeholder: "https://…mp4" }), sc = h("textarea", { class: "i", placeholder: "Caption" }), sacc = h("div", { class: "row" }), swhen = I({ type: "datetime-local" });
+  clear(view).append(
+    h("div", { class: "card" }, h("h2", {}, "Provider keys"), h("p", { class: "mute" }, "Keys live only in Cloudflare Worker secrets. Add them at Cloudflare → xv-cinematiq-api → Settings → Variables and Secrets (type Secret)."),
+      table(["Service", "Secret name", "Saved", "Where to get it"], k.keys.map((x) => h("tr", {}, h("td", {}, x.label), h("td", { class: "mono" }, x.name), h("td", { class: x.set ? "ok" : "bad" }, x.set ? "✓" : "✗"), h("td", { class: "mute" }, x.where)))),
+      h("div", { style: "height:10px" }), h("div", { class: "row" }, B("Test keys live", async () => {
+        const r = await api("/ops/keys/check", { method: "POST", json: {} });
+        clear(keyResults).append(Object.entries(r).map(([n, v]) => h("p", { class: v.ok ? "ok" : "bad" }, `${n}: ${v.ok ? "working" : v.error}`)));
+      }, "primary"), B("Test Lil XV", async () => { const r = await api("/ops/ai/check", { method: "POST", json: {} }); keyResults.append(h("p", { class: r.ok ? "ok" : "bad" }, "Claude: " + (r.ok ? "working" : r.error))); }), h("span", { class: "mute" }, "Renders: " + k.render_path)), keyResults),
+    h("div", { class: "card" }, h("h2", {}, "Mi$ta1500 playlist"),
+      table(["#", "Song", "Listen", ""], music.tracks.map((t, i) => h("tr", {}, h("td", {}, i + 1), h("td", {}, t.title, h("div", { class: "mute" }, t.enabled ? "On" : "Off")),
+        h("td", {}, safeUrl(t.url) ? h("audio", { controls: true, preload: "none", src: safeUrl(t.url), style: "max-width:220px" }) : null),
+        h("td", {}, h("div", { class: "row" }, B(t.enabled ? "Turn off" : "Turn on", async () => { await api(`/ops/music/${t.id}/toggle`, { method: "POST", json: {} }); go("ops"); }, "small"),
+          B("Delete", async () => { if (!confirm("Delete this song?")) return; await api(`/ops/music/${t.id}`, { method: "DELETE" }); go("ops"); }, "small danger"))))), "No songs yet. Upload one below."),
+      h("div", { class: "cols" }, h("div", {}, field("Song title", mTitle)), h("div", {}, field("MP3 or M4A (24 MB max)", mFile))), h("div", { style: "height:10px" }),
+      B("Upload song", async () => { const file = mFile.files[0]; if (!file || !mTitle.value.trim()) throw new Error("Title and file, please."); await api("/ops/music/upload?title=" + encodeURIComponent(mTitle.value.trim()), { method: "POST", body: file, headers: { "content-type": file.type || "application/octet-stream" } }); toast("Song added."); go("ops"); }, "primary")),
+    h("div", { class: "card" }, h("h2", {}, "Customer presenters"), h("p", { class: "mute" }, "Your own avatars are blocked here. Picked: ", av.stock.map((a) => a.name).join(", ") || "none"),
+      av.heygen_error ? h("p", { class: "warn" }, av.heygen_error) : null, h("div", { class: "row" }, h("div", { class: "spacer" }, avq), B("Save picks", async () => {
+        const all = new Map([...av.stock, ...(av.heygen || [])].map((a) => [a.id, a]));
+        await api("/ops/avatars", { method: "PUT", json: { avatars: [...picked].map((id) => all.get(id)).filter(Boolean).map(({ id, name, type }) => ({ id, name, type })) } }); toast("Saved."); go("ops");
+      }, "primary")), h("div", { style: "height:10px" }), avList),
+    h("div", { class: "card" }, h("h2", {}, "Renders"), field("Title", rt), field("Script", rs), h("div", { style: "height:10px" }),
+      B("Render with my avatar and voice", async () => { if (!confirm("Start a render? It uses HeyGen and ElevenLabs credits.")) return; await api("/ops/renders", { method: "POST", json: { title: rt.value, script: rs.value } }); toast("Render started."); go("ops"); }, "primary"),
+      h("div", { style: "height:12px" }), table(["When", "Title", "Status", "Video"], rend.renders.slice(0, 30).map((j) => h("tr", {}, h("td", {}, fmtTime(j.created_at)), h("td", {}, j.title, h("div", { class: "mute" }, j.is_owner ? "Owner" : "Customer")),
+        h("td", { class: j.status === "ready" ? "ok" : j.status === "failed" ? "bad" : "warn" }, j.status, j.error ? h("div", { class: "mute" }, j.error) : null),
+        h("td", {}, safeUrl(j.video_url) ? h("a", { href: safeUrl(j.video_url), target: "_blank", rel: "noopener noreferrer" }, "Open") : (j.device_id === "dev_000000000000000000000000" && !["ready", "failed"].includes(j.status) ? B("Check", async () => { await api("/ops/renders/" + j.id); go("ops"); }, "small") : null)))))),
+    h("div", { class: "card" }, h("h2", {}, "Post to social (Zernio)"), field("Video link", sv), field("Caption", sc), h("label", { class: "f" }, "Accounts"), sacc, field("Schedule (Central time, empty = now)", swhen),
+      h("div", { style: "height:10px" }), B("Review and post", async () => {
+        const ids = [...sacc.querySelectorAll("input:checked")].map((c) => c.value);
+        if (!confirm(`${swhen.value ? "Schedule" : "Post NOW"} to ${ids.length} account(s)? Public and can't be undone here. A "Made with AI" label is added.`)) return;
+        const r = await api("/ops/social/post", { method: "POST", json: { video_url: sv.value, caption: sc.value, account_ids: ids, schedule_at: swhen.value, ai: true, request_id: crypto.randomUUID() } });
+        toast("Sent to Zernio: " + r.status);
+      }, "primary")),
+    h("div", { class: "card" }, h("h2", {}, "Installs"), table(["Installed", "Install id", "Tier", "Renders", "Lil XV"], devs.devices.slice(0, 100).map((d) => h("tr", {}, h("td", {}, fmtTime(d.created_at)), h("td", { class: "mono" }, d.id), h("td", {}, d.tier), h("td", {}, d.renders), h("td", {}, d.lil_xv))))));
+  drawAv();
+  api("/ops/social/accounts").then((a) => clear(sacc).append(a.accounts.length ? a.accounts.map((x) => h("label", { class: "chip" }, h("input", { type: "checkbox", value: x.id }), ` ${x.platform} · ${x.name}`)) : h("span", { class: "mute" }, "No accounts."))).catch((e) => clear(sacc).append(h("span", { class: "warn" }, e.message)));
+};
+
+// ---------- Team & passkeys ----------
+VIEW_FN.team = async (view) => {
+  clear(view).append(h("div", { class: "card" }, h("h2", {}, "My passkeys"), h("p", { class: "mute" }, "Add a second passkey (another phone, PC or security key) so losing one device never locks you out."),
+    B("Add another passkey", async () => {
+      const o = await api("/auth/passkeys/options", { method: "POST", json: {} });
+      const response = await passkeyCreate(o);
+      await api("/auth/passkeys", { method: "POST", json: { response, device_name: prompt("Name this device", "My laptop") || "Passkey" } });
+      toast("Passkey added.");
+    }, "primary")));
+  if (!STATE.me.perms.includes("admins.manage")) return;
+  const r = await api("/admins");
+  const email = I({ type: "email", placeholder: "teammate@gmail.com" });
+  const role = h("select", { class: "i" }, r.roles.map((x) => h("option", { value: x }, x)));
+  view.append(h("div", { class: "card" }, h("h2", {}, "Admin team"),
+    h("p", { class: "mute" }, "Teammates sign in with Google (once it's set up) and create their own passkey. Roles: Super admin (everything), Compliance officer (reveal with reason, audit, deletions), Support ops (masked view, waitlist; no SSN/DOB reveal), Read-only auditor (ledger and health)."),
+    table(["Email", "Role", "Status", "Passkeys", "Last sign-in", ""], r.admins.map((a) => h("tr", {}, h("td", {}, a.email), h("td", {}, a.email === STATE.me.email ? a.role : h("select", { class: "i", onchange: async (e) => { try { await api("/admins/" + encodeURIComponent(a.email), { method: "PATCH", json: { role: e.target.value } }); toast("Role changed."); } catch (x) { toast(x.message, true); go("team"); } } }, r.roles.map((x) => h("option", { value: x, selected: x === a.role }, x)))),
+      h("td", { class: a.status === "active" ? "ok" : "bad" }, a.status), h("td", {}, a.passkeys), h("td", {}, fmtTime(a.last_login_at)),
+      h("td", {}, a.email !== STATE.me.email && a.status === "active" ? B("Disable", async () => { if (!confirm("Disable " + a.email + "?")) return; await api("/admins/" + encodeURIComponent(a.email), { method: "PATCH", json: { status: "disabled" } }); go("team"); }, "small danger") : null)))),
+    h("h3", {}, "Invite"), h("div", { class: "cols" }, h("div", {}, field("Email", email)), h("div", {}, field("Role", role))), h("div", { style: "height:10px" }),
+    B("Invite", async () => { await api("/admins", { method: "POST", json: { email: email.value, role: role.value } }); toast("Invited."); go("team"); }, "primary")));
+};
+
+boot();
 </script>
 </body>
 </html>

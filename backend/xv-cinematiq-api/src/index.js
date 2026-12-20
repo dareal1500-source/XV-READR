@@ -11,6 +11,9 @@ import {
 import * as lilxv from "./claude.js";
 import * as admin from "./admin.js";
 import adminHtml from "./admin.html";
+import * as adminApi from "./adminapi.js";
+import { getFlag, publicWaitlist } from "./ops.js";
+import { retentionSweep, VaultError } from "./vault.js";
 import { directRenderReady, directRender, heygenStatus, ProviderError, explain } from "./providers.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -93,7 +96,7 @@ async function registerDevice(request, env) {
 
 async function createRender(request, env, device) {
   const owner = isOwner(request, env);
-  if (!owner && !isLaunched(env.LAUNCH_DATE)) {
+  if (!owner && !(await getFlag(env, "public_launch", false))) {
     return err(`XV Cinematiq is in Private Stealth Mode until ${env.LAUNCH_DATE}. Renders open at launch.`, 403);
   }
   const body = await readJson(request);
@@ -184,7 +187,10 @@ async function listRenders(env, device) {
 
 async function setTier(request, env) {
   if (!isOwner(request, env)) return err("Owner only.", 403);
-  const body = await readJson(request);
+  return setTierCore(env, await readJson(request));
+}
+
+async function setTierCore(env, body) {
   if (!body || !/^dev_[a-f0-9]{24}$/.test(body.device_id ?? "") || !isTier(body.tier)) return err("Send device_id and tier.", 400);
   const r = await env.DB.prepare("UPDATE devices SET tier = ? WHERE id = ?").bind(body.tier, body.device_id).run();
   if (!r.meta?.changes) return err("Device not found.", 404);
@@ -222,6 +228,10 @@ async function adPaid(request, env) {
 
 async function listAdsAdmin(request, env, url) {
   if (!isOwner(request, env)) return err("Owner only.", 403);
+  return listAdsCore(env, url);
+}
+
+async function listAdsCore(env, url) {
   const status = url.searchParams.get("status");
   const q = status
     ? env.DB.prepare("SELECT * FROM ads WHERE status = ? ORDER BY created_at DESC LIMIT 100").bind(status)
@@ -232,7 +242,10 @@ async function listAdsAdmin(request, env, url) {
 
 async function reviewAd(request, env) {
   if (!isOwner(request, env)) return err("Owner only.", 403);
-  const b = await readJson(request);
+  return reviewAdCore(env, await readJson(request));
+}
+
+async function reviewAdCore(env, b) {
   if (!b || !/^ad_[a-f0-9]{24}$/.test(b.ad_id ?? "") || typeof b.approve !== "boolean") return err("Send ad_id and approve.", 400);
   const note = String(b.note ?? "").slice(0, 200);
   const r = await env.DB.prepare("UPDATE ads SET status = ?, review_note = ? WHERE id = ? AND status IN ('pending_review', 'active', 'paused')")
@@ -269,34 +282,30 @@ const ADMIN_HEADERS = {
   "cache-control": "no-store",
   "x-frame-options": "DENY",
   "referrer-policy": "no-referrer",
-  "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' https: data:; media-src https:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  "cross-origin-opener-policy": "same-origin-allow-popups",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), publickey-credentials-get=(self), publickey-credentials-create=(self)",
 };
 
-/** Owner-only admin API (the owner key was already checked). */
-async function adminRoute(request, env, url, method, pathname) {
-  if (method === "GET" && pathname === "/v1/admin/keys") return admin.keys(env);
-  if (method === "POST" && pathname === "/v1/admin/keys/check") return admin.checkKeys(env);
-  if (method === "GET" && pathname === "/v1/admin/music") return admin.listMusic(env);
-  if (method === "POST" && pathname === "/v1/admin/music") return admin.addTrack(env, await readJson(request));
-  if (method === "POST" && pathname === "/v1/admin/music/upload") return admin.uploadTrack(request, env, url);
-  if (method === "POST" && pathname === "/v1/admin/music/order") return admin.orderTracks(env, await readJson(request));
-  const tm = pathname.match(/^\/v1\/admin\/music\/(\d{1,9})(\/toggle)?$/);
-  if (tm && method === "DELETE" && !tm[2]) return admin.deleteTrack(env, Number(tm[1]));
-  if (tm && method === "POST" && tm[2]) return admin.toggleTrack(env, Number(tm[1]));
-  if (method === "GET" && pathname === "/v1/admin/avatars") return admin.avatars(env);
-  if (method === "PUT" && pathname === "/v1/admin/avatars") return admin.saveAvatars(env, await readJson(request));
-  if (method === "GET" && pathname === "/v1/admin/renders") return admin.renders(env);
-  if (method === "POST" && pathname === "/v1/admin/renders") {
-    const device = await admin.ensureConsoleDevice(env);
-    return startRender(env, device, true, await readJson(request));
+const WAITLIST_ORIGINS = ["https://xvdrippstation15.myshopify.com", "https://xvdrippstation.com", "https://www.xvdrippstation.com"];
+
+/** Public VIP waitlist sign-up (the Shopify waitlist page posts here). */
+async function waitlistRoute(request, env, method) {
+  const o = request.headers.get("origin") ?? "";
+  const allowed = [...WAITLIST_ORIGINS, ...String(env.WAITLIST_ORIGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean)];
+  const cors = allowed.includes(o) ? { "access-control-allow-origin": o, vary: "origin" } : {};
+  if (method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
   }
-  if (method === "GET" && pathname === "/v1/admin/devices") return admin.devices(env);
-  if (method === "GET" && pathname === "/v1/admin/social/accounts") return admin.socialAccounts(env);
-  if (method === "GET" && pathname === "/v1/admin/social/posts") return admin.socialHistory(env);
-  if (method === "POST" && pathname === "/v1/admin/social/post") return admin.socialPost(env, await readJson(request));
-  const jm = pathname.match(/^\/v1\/admin\/renders\/(job_[a-f0-9]{24})$/);
-  if (method === "GET" && jm) return getRender(env, { id: admin.OWNER_CONSOLE_DEVICE }, jm[1]);
-  return err("Not found.", 404);
+  if (method !== "POST") return err("Not found.", 404);
+  if (o && !cors["access-control-allow-origin"]) return err("Not allowed from this site.", 403);
+  try {
+    const out = await publicWaitlist(request, env, await readJson(request, 2000));
+    return new Response(JSON.stringify(out), { status: 201, headers: { ...JSON_HEADERS, ...cors } });
+  } catch (e) {
+    const status = e instanceof VaultError ? e.status : 500;
+    return new Response(JSON.stringify({ error: e instanceof VaultError ? e.message : "Try again." }), { status, headers: { ...JSON_HEADERS, ...cors } });
+  }
 }
 
 function landing(env) {
@@ -306,7 +315,17 @@ function landing(env) {
 <p>Launches ${env.LAUNCH_DATE}.</p><p><a href="/advertise">Advertise in XV Cinematiq</a> · <a href="/privacy">Privacy Policy</a></p></body></html>`;
 }
 
+admin.hooks.startRender = startRender;
+admin.hooks.getRender = getRender;
+admin.hooks.setTier = setTierCore;
+admin.hooks.listAds = listAdsCore;
+admin.hooks.reviewAd = reviewAdCore;
+
 export default {
+  async scheduled(event, env, ctx) {
+    if (env.VAULT) ctx.waitUntil(retentionSweep(env).catch((e) => console.error("retention sweep", e?.message)));
+  },
+
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
@@ -316,7 +335,7 @@ export default {
     if (method === "GET" && pathname === "/privacy") return new Response(privacyHtml, { headers: HTML_HEADERS });
     if (method === "GET" && pathname === "/annex") return new Response(annexHtml, { headers: HTML_HEADERS });
     if (method === "GET" && pathname === "/v1/health") {
-      return json({ ok: true, launch_date: env.LAUNCH_DATE, launched: isLaunched(env.LAUNCH_DATE) });
+      return json({ ok: true, launch_date: env.LAUNCH_DATE, launched: !!(await getFlag(env, "public_launch", false)) });
     }
     if (method === "GET" && pathname === "/v1/catalog") {
       const avatars = (await admin.stockAvatars(env)).map(({ id, name }) => ({ id, name }));
@@ -328,11 +347,11 @@ export default {
     if (method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
       return new Response(adminHtml, { headers: ADMIN_HEADERS });
     }
-    if (pathname.startsWith("/v1/admin/") && !pathname.startsWith("/v1/admin/ads") && !pathname.startsWith("/v1/admin/ai")
-      && pathname !== "/v1/admin/launch" && pathname !== "/v1/admin/tier") {
-      if (!isOwner(request, env)) return err("Owner only.", 403);
-      return adminRoute(request, env, url, method, pathname);
+    if (pathname.startsWith("/admin/api/")) return adminApi.handle(request, env, ctx, url);
+    if (method === "GET" && pathname === "/v1/launch-state") {
+      return json({ public_launch: !!(await getFlag(env, "public_launch", false)), launch_date: env.LAUNCH_DATE });
     }
+    if (pathname === "/v1/waitlist") return waitlistRoute(request, env, method);
 
     if (method === "GET" && (pathname === "/advertise" || pathname === "/advertise/thanks")) return new Response(advertiseHtml, { headers: HTML_HEADERS });
     if (method === "GET" && pathname === "/v1/ads/packages") return json({ packages: Object.fromEntries(Object.entries(AD_PACKAGES).map(([k, p]) => [k, { impressions: p.impressions, price_usd: p.cents / 100 }])) });
@@ -370,6 +389,9 @@ export default {
     }
     const skillM = pathname.match(/^\/v1\/ai\/([a-z]{3,20})$/);
     if (pathname === "/v1/chat" || pathname.startsWith("/v1/chat/") || pathname === "/v1/memory" || skillM) {
+      if ((pathname === "/v1/chat" || skillM || pathname === "/v1/chat/summarize") && (await getFlag(env, "ai_kill", false))) {
+        return err("Lil XV is paused for maintenance. Try again soon.", 503);
+      }
       const device = await authDevice(request, env);
       if (!device) return err("Sign in again (device token missing or invalid).", 401);
       const owner = isOwner(request, env);

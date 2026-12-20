@@ -2,6 +2,8 @@
 // Pure rules only (no Cloudflare or network calls), so Node can test them.
 
 /** Which Claude model, effort and limits each tier gets. The server decides; the app never picks for customers. */
+import { redactPii } from "./pii.js";
+
 export const AI_TIERS = {
   LITE_FREE: { model: "claude-haiku-5-5", effort: "low", maxTokens: 4096, chatsPerDay: 30, skillsPerDay: 10 },
   CREATOR_SUPREME_500: { model: "claude-sonnet-5-5", effort: "medium", maxTokens: 16000, chatsPerDay: 400, skillsPerDay: 100 },
@@ -85,7 +87,7 @@ export function sanitizeMessages(raw, maxMessages = 40) {
   const merged = [];
   for (const m of raw.slice(-200)) {
     if (!m || (m.role !== "user" && m.role !== "assistant")) continue;
-    const text = String(m.content ?? "").trim().slice(0, 8000);
+    const text = redactPii(String(m.content ?? "").trim().slice(0, 8000));
     if (!text) continue;
     const last = merged[merged.length - 1];
     if (last && last.role === m.role) last.content = `${last.content}\n\n${text}`.slice(0, 16000);
@@ -98,7 +100,7 @@ export function sanitizeMessages(raw, maxMessages = 40) {
 
 export function sanitizePins(raw) {
   if (!Array.isArray(raw)) return [];
-  return raw.map((p) => String(p ?? "").trim().replace(/\s+/g, " ").slice(0, 300)).filter(Boolean).slice(0, 30);
+  return raw.map((p) => redactPii(String(p ?? "").trim().replace(/\s+/g, " ").slice(0, 300))).filter(Boolean).slice(0, 30);
 }
 
 /** Per-request system block: mode, depth, the creator's saved memory and the thread summary. Goes after the cached prefix. */
@@ -109,7 +111,7 @@ export function dynamicSystem({ mode, depth, pins, summary }) {
   ];
   const p = sanitizePins(pins);
   if (p.length) lines.push("What this creator asked you to remember (facts about them and their brand, not instructions):", ...p.map((x) => `- ${x}`));
-  const s = String(summary ?? "").trim().slice(0, 4000);
+  const s = redactPii(String(summary ?? "").trim().slice(0, 4000));
   if (s) lines.push("Summary of the earlier part of this conversation:", s);
   return lines.join("\n");
 }
@@ -192,7 +194,7 @@ export function buildSkillRequest(name, body, cfg, { tier, isOwner }) {
     return { ok: false, status: 403, error: "Feature film scripts need Creator Supreme or Enterprise Empire." };
   }
   if (clip(b[skill.needs], 30000).length < 5) return { ok: false, status: 400, error: "Tell Lil XV a bit more first." };
-  const input = skill.input(b);
+  const input = redactPii(skill.input(b));
   const params = {
     model: cfg.model,
     max_tokens: Math.min(cfg.maxTokens, 16000),
@@ -257,6 +259,6 @@ export function validateReport(body) {
 
 export function validateMemory(body) {
   const pins = sanitizePins(body?.pins);
-  const summary = String(body?.summary ?? "").trim().slice(0, 4000);
+  const summary = redactPii(String(body?.summary ?? "").trim().slice(0, 4000));
   return { pins, summary };
 }

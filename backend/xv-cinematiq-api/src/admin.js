@@ -35,7 +35,7 @@ export async function stockAvatars(env) {
 // ---------- Keys ----------
 
 export function keys(env) {
-  return json({ keys: keyStatus(env), direct_renders: directRenderReady(env), render_path: directRenderReady(env) ? "direct (ElevenLabs + HeyGen)" : "Make pipeline" });
+  return json(keysData(env));
 }
 
 export async function checkKeys(env, f = fetch) {
@@ -206,4 +206,17 @@ export async function socialHistory(env) {
 
 function safeParse(s, d) {
   try { return JSON.parse(s); } catch { return d; }
+}
+
+// ---------- Hooks into index.js (render, tier and ad handlers live there) ----------
+
+export const hooks = {};
+export const startRenderHook = (env, device, body) => hooks.startRender(env, device, true, body);
+export const renderStatusHook = (env, jobId) => hooks.getRender(env, { id: OWNER_CONSOLE_DEVICE }, jobId);
+export const setTierHook = (env, body) => hooks.setTier(env, body);
+export const adsHook = (env, url) => hooks.listAds(env, url);
+export const reviewAdHook = (env, body) => hooks.reviewAd(env, body);
+
+export function keysData(env) {
+  return { keys: keyStatus(env), direct_renders: directRenderReady(env), render_path: directRenderReady(env) ? "direct (ElevenLabs + HeyGen)" : "Make pipeline" };
 }
