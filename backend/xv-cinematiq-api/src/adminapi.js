@@ -49,6 +49,8 @@ async function route(request, env, ctx, url) {
   if (m === "POST" && path === "/auth/start") return auth.authStart(request, env, await body(request));
   if (m === "POST" && path === "/auth/passkey/register") return auth.passkeyRegister(request, env, await body(request));
   if (m === "POST" && path === "/auth/passkey/login") return auth.passkeyLogin(request, env, await body(request));
+  if (m === "POST" && path === "/auth/devicelink/start") return auth.deviceLinkStart(request, env, await body(request));
+  if (m === "POST" && path === "/auth/devicelink/finish") return auth.deviceLinkFinish(request, env, await body(request));
 
   const me = await auth.currentAdmin(request, env);
   if (!me) return err("Sign in again.", 401);
@@ -65,6 +67,7 @@ async function route(request, env, ctx, url) {
     return r.ok ? json(r) : err(r.error, 401);
   }
   if (m === "POST" && path === "/auth/passkeys/options") { fresh(); return json(await auth.addPasskeyOptions(env, me)); }
+  if (m === "POST" && path === "/auth/devicelink/create") { fresh(); return json(await auth.deviceLinkCreate(env, me)); }
   if (m === "POST" && path === "/auth/passkeys") {
     fresh();
     const r = await auth.addPasskey(env, me, await body(request));

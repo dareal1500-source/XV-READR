@@ -215,7 +215,16 @@ async function showLogin(msg) {
           await api("/auth/passkey/login", { method: "POST", json: { response } });
         }
         boot();
-      }, "primary", { style: "width:100%" }));
+      }, "primary", { style: "width:100%" }),
+      r.next === "passkey_login" ? h("div", { style: "margin-top:14px" }, h("p", { class: "mute", style: "font-size:13px" }, "Passkey is on another device? On your signed-in phone open Team & Passkeys → Link a new device, then enter the code here."),
+        B("Use a code from my phone", async () => {
+          const code = prompt("Enter the code from your phone (like ABCDE-FGHJK):");
+          if (!code) return;
+          const s2 = await api("/auth/devicelink/start", { method: "POST", json: { code } });
+          const response = await passkeyCreate(s2.options);
+          await api("/auth/devicelink/finish", { method: "POST", json: { response, device_name: navigator.platform || "Desktop" } });
+          boot();
+        }, "", { style: "width:100%" })) : null);
   };
   if (cfg.google_client_id) {
     const slot = h("div", { id: "gbtn", style: "min-height:44px" });
@@ -630,7 +639,16 @@ VIEW_FN.team = async (view) => {
       const response = await passkeyCreate(o);
       await api("/auth/passkeys", { method: "POST", json: { response, device_name: prompt("Name this device", "My laptop") || "Passkey" } });
       toast("Passkey added.");
-    }, "primary")));
+    }, "primary"),
+    h("div", { style: "height:10px" }),
+    B("Link a new device (code)", async () => {
+      const r = await api("/auth/devicelink/create", { method: "POST", json: {} });
+      const veil = h("div", { class: "veil", role: "dialog", "aria-modal": "true", "aria-label": "Device link code" }, h("div", { class: "modal" }, h("h2", { class: "gold" }, "Code for your other device"),
+        h("div", { class: "reveal", style: "font-size:28px;letter-spacing:3px" }, r.code),
+        h("p", { class: "mute" }, "On the other device: paste the Owner key, tap Continue, then \"Use a code from my phone\" and type this. Works once, for 10 minutes."),
+        B("Done", async () => veil.remove(), "primary")));
+      document.body.append(veil);
+    })));
   if (!STATE.me.perms.includes("admins.manage")) return;
   const r = await api("/admins");
   const email = I({ type: "email", placeholder: "teammate@gmail.com" });

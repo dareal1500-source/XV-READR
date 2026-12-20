@@ -393,3 +393,66 @@ export async function addPasskey(env, admin, body, verify = verifyRegistrationRe
 function deny(status, error) {
   return new Response(JSON.stringify({ error }), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
+
+// ---------- Link a new device (backup when the phone-QR option isn't offered) ----------
+// A signed-in admin with a fresh passkey check makes a one-time code (10 minutes). On the new
+// device, step 1 (Owner key or Google) plus that code lets the device save its own passkey.
+
+const LINK_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const LINK_MS = 10 * 60_000;
+
+function linkCode() {
+  const b = crypto.getRandomValues(new Uint8Array(10));
+  const s = [...b].map((x) => LINK_ALPHABET[x % 32]).join("");
+  return `${s.slice(0, 5)}-${s.slice(5)}`;
+}
+const normCode = (c) => String(c ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+export async function deviceLinkCreate(env, admin) {
+  const code = linkCode();
+  await env.DB.prepare("DELETE FROM admin_challenges WHERE email = ? AND kind = 'devicelink'").bind(admin.email).run();
+  await env.DB.prepare("INSERT INTO admin_challenges (id, email, kind, challenge, expires_at) VALUES (?, ?, 'devicelink', '-', ?)")
+    .bind(await sha256Hex(`link|${normCode(code)}`), admin.email, Date.now() + LINK_MS).run();
+  await appendAudit(env, { actor: admin.email, actor_role: admin.role, action: "DEVICE_LINK_CREATED", ip_hash: admin.ip_hash });
+  return { code, expires_in: LINK_MS / 1000 };
+}
+
+/** POST /admin/api/auth/devicelink/start { code } (after step 1 on the new device) */
+export async function deviceLinkStart(request, env, body) {
+  const ip = await ipHash(request);
+  if (await tooManyFailures(env, ip)) return deny(429, "Too many failed tries. Wait 15 minutes.");
+  const pending = await takePending(request, env, "passkey_login");
+  if (!pending) return deny(401, "Start again: paste the Owner key and tap Continue first.");
+  const id = await sha256Hex(`link|${normCode(body?.code)}`);
+  const row = await env.DB.prepare("SELECT * FROM admin_challenges WHERE id = ? AND kind = 'devicelink'").bind(id).first();
+  if (!row || row.expires_at < Date.now() || row.email !== pending.email) {
+    await noteAttempt(env, ip, false);
+    await appendAudit(env, { actor: pending.email, action: "LOGIN_FAILED", ip_hash: ip, detail: "bad device link code" });
+    return deny(401, "That code is wrong or expired. Make a new one on your phone.");
+  }
+  await env.DB.prepare("DELETE FROM admin_challenges WHERE id = ?").bind(id).run();
+  const keys = await env.DB.prepare("SELECT id FROM admin_passkeys WHERE email = ?").bind(pending.email).all();
+  const options = await generateRegistrationOptions({
+    rpName: "XV Command Center", rpID: rpId(env), userName: pending.email, userID: new TextEncoder().encode(pending.email),
+    attestationType: "none", excludeCredentials: keys.results.map((k) => ({ id: k.id })),
+    authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+  });
+  const pid = randomToken(24);
+  await env.DB.prepare("INSERT INTO admin_challenges (id, email, kind, challenge, expires_at) VALUES (?, ?, 'linkreg', ?, ?)")
+    .bind(await sha256Hex(pid), pending.email, options.challenge, Date.now() + PENDING_MS).run();
+  return new Response(JSON.stringify({ options }), {
+    headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": cookie(PENDING_COOKIE, pid, PENDING_MS / 1000) },
+  });
+}
+
+/** POST /admin/api/auth/devicelink/finish { response, device_name } */
+export async function deviceLinkFinish(request, env, body, verify = verifyRegistrationResponse) {
+  const ip = await ipHash(request);
+  const pending = await takePending(request, env, "linkreg");
+  if (!pending) return deny(401, "That took too long. Start again.");
+  const info = await safeVerifyRegistration(env, body?.response, pending.challenge, verify);
+  if (!info) return deny(400, "The passkey couldn't be saved on this device.");
+  await savePasskey(env, pending.email, info, body?.device_name);
+  await appendAudit(env, { actor: pending.email, action: "PASSKEY_ADDED", ip_hash: ip, detail: "new device linked with a code" });
+  return startSession(request, env, pending.email);
+}
