@@ -284,6 +284,10 @@ export default {
       if (!isOwner(request, env)) return err("Owner only.", 403);
       return lilxv.adminAi(env, url);
     }
+    if (method === "GET" && pathname === "/v1/admin/launch") {
+      if (!isOwner(request, env)) return err("Owner only.", 403);
+      return lilxv.adminLaunch(env, utcDay());
+    }
     if (method === "POST" && pathname === "/v1/admin/ai/check") {
       if (!isOwner(request, env)) return err("Owner only.", 403);
       return lilxv.adminCheck(env);

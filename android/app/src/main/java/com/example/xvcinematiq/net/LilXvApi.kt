@@ -72,6 +72,41 @@ class LilXvApi(
     fun tool(token: String, ownerKey: String?, endpoint: String, input: JSONObject): ApiResult<JSONObject> =
         call(req("/v1/ai/$endpoint", token, ownerKey).post(input.toString().toRequestBody(JSON)).build()) { it.getJSONObject("result") }
 
+    /** Owner: launch dashboard numbers from the server. */
+    fun launchStats(ownerKey: String): ApiResult<LaunchStats> =
+        call(Request.Builder().url("$baseUrl/v1/admin/launch").header("X-Owner-Key", ownerKey).get().build()) { o ->
+            val tiers = o.optJSONObject("tiers")
+            val ai = o.optJSONObject("lil_xv_today")
+            LaunchStats(
+                installs = o.optInt("installs"), installsToday = o.optInt("installs_today"),
+                tiers = tiers?.keys()?.asSequence()?.associateWith { tiers.optInt(it) } ?: emptyMap(),
+                lilXvCallsToday = ai?.keys()?.asSequence()?.sumOf { ai.optInt(it) } ?: 0,
+                lilXvCreatorsToday = o.optInt("lil_xv_creators_today"),
+                reportsTotal = o.optInt("reports_total"), rendersToday = o.optInt("renders_today"),
+                keySet = o.optBoolean("key_set"),
+            )
+        }
+
+    /** Owner: live test of the Claude key (reports credits/auth problems in plain words). */
+    fun checkClaude(ownerKey: String): ApiResult<String> =
+        call(Request.Builder().url("$baseUrl/v1/admin/ai/check").header("X-Owner-Key", ownerKey).post("{}".toRequestBody(JSON)).build()) { o ->
+            if (o.optBoolean("ok")) "Lil XV is online (${o.optString("model")})."
+            else o.optString("error").let { e ->
+                when {
+                    e.contains("credit balance", true) -> "Key works, but Anthropic credits are empty. Add credits in the Anthropic Console."
+                    e.contains("not set", true) -> "No Claude key on the server yet."
+                    else -> e.take(200)
+                }
+            }
+        }
+
+    /** Owner: AI replies creators reported. */
+    fun reports(ownerKey: String): ApiResult<List<String>> =
+        call(Request.Builder().url("$baseUrl/v1/admin/ai").header("X-Owner-Key", ownerKey).get().build()) { o ->
+            val arr = o.optJSONArray("reports") ?: JSONArray()
+            (0 until arr.length()).map { i -> arr.getJSONObject(i).let { "${it.optString("reason")}: ${it.optString("excerpt").take(160)}" } }
+        }
+
     private fun <T> call(request: Request, parse: (JSONObject) -> T): ApiResult<T> = try {
         client.newCall(request).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
@@ -89,6 +124,11 @@ class LilXvApi(
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
 }
+
+data class LaunchStats(
+    val installs: Int, val installsToday: Int, val tiers: Map<String, Int>, val lilXvCallsToday: Int,
+    val lilXvCreatorsToday: Int, val reportsTotal: Int, val rendersToday: Int, val keySet: Boolean,
+)
 
 /** Turns a studio tool's JSON result into plain text a creator can read, copy and share. */
 object LilToolFormat {

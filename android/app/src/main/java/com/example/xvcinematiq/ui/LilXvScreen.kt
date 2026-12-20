@@ -52,6 +52,8 @@ fun LilXvScreen(vm: XvViewModel) {
     val remaining by vm.lilRemaining.collectAsStateWithLifecycle()
     val pins by vm.lilPins.collectAsStateWithLifecycle()
     var draft by rememberSaveable { mutableStateOf("") }
+    val prefill by vm.lilPrefill.collectAsStateWithLifecycle()
+    LaunchedEffect(prefill) { prefill?.let { draft = it; vm.consumeLilPrefill() } }
     var reporting by remember { mutableStateOf<LilXvMessageEntity?>(null) }
 
     val tts = rememberTts(ctx)

@@ -14,6 +14,7 @@ import com.example.xvcinematiq.net.AdReview
 import com.example.xvcinematiq.net.WebhookDispatcher
 import com.example.xvcinematiq.net.LilXvApi
 import com.example.xvcinematiq.net.LilToolFormat
+import com.example.xvcinematiq.net.LaunchStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -677,6 +678,56 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
             is ApiResult.Ok -> _lilTool.value = tool.label to LilToolFormat.readable(r.value)
             is ApiResult.Err -> _message.value = r.message
         }
+    }
+
+
+    // ---- Owner launch panel ----
+    private val _launchStats = MutableStateFlow<LaunchStats?>(null)
+    val launchStats: StateFlow<LaunchStats?> = _launchStats
+    private val _claudeStatus = MutableStateFlow<String?>(null)
+    val claudeStatus: StateFlow<String?> = _claudeStatus
+    private val _aiReports = MutableStateFlow<List<String>>(emptyList())
+    val aiReports: StateFlow<List<String>> = _aiReports
+    private val _tabRequest = MutableStateFlow<String?>(null)
+    /** A screen asks the root to switch tabs (Tab name). */
+    val tabRequest: StateFlow<String?> = _tabRequest
+    fun consumeTabRequest() { _tabRequest.value = null }
+    private val _lilPrefill = MutableStateFlow<String?>(null)
+    val lilPrefill: StateFlow<String?> = _lilPrefill
+    fun consumeLilPrefill() { _lilPrefill.value = null }
+
+    fun refreshLaunch() = viewModelScope.launch {
+        if (!_ownerUnlocked.value) return@launch
+        val key = settings.value.ownerApiKey.takeIf { it.isNotBlank() } ?: run { _message.value = "Add your Owner API key in the Motherboard (Treasury tab) first."; return@launch }
+        when (val r = withContext(Dispatchers.IO) { lilApi.launchStats(key) }) {
+            is ApiResult.Ok -> _launchStats.value = r.value
+            is ApiResult.Err -> _message.value = r.message
+        }
+        (withContext(Dispatchers.IO) { lilApi.reports(key) } as? ApiResult.Ok)?.let { _aiReports.value = it.value }
+    }
+
+    fun checkClaude() = viewModelScope.launch {
+        val key = settings.value.ownerApiKey.takeIf { it.isNotBlank() } ?: return@launch
+        _claudeStatus.value = "Checking…"
+        _claudeStatus.value = when (val r = withContext(Dispatchers.IO) { lilApi.checkClaude(key) }) {
+            is ApiResult.Ok -> r.value
+            is ApiResult.Err -> r.message
+        }
+    }
+
+    fun toggleLaunchItem(id: String) = viewModelScope.launch { prefs.update { it.copy(launchChecklist = LaunchPlan.toggle(it.launchChecklist, id)) } }
+    fun saveLaunchLinks(playUrl: String, waitlistUrl: String) = viewModelScope.launch {
+        val play = playUrl.trim(); val wait = waitlistUrl.trim()
+        if ((play.isNotEmpty() && !play.startsWith("https://")) || (wait.isNotEmpty() && !wait.startsWith("https://"))) { _message.value = "Links must start with https://"; return@launch }
+        prefs.update { it.copy(playStoreUrl = play, waitlistUrl = wait.ifEmpty { LaunchPlan.DEFAULT_WAITLIST_URL }) }
+        _message.value = "Launch links saved."
+    }
+
+    /** Opens Lil XV in Creative mode with a prompt ready to send. */
+    fun askLilXv(prompt: String) {
+        _lilMode.value = LilMode.CREATIVE
+        _lilPrefill.value = prompt
+        _tabRequest.value = "LIL_XV"
     }
 
     companion object {

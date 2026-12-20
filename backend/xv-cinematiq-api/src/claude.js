@@ -170,3 +170,29 @@ export async function adminCheck(env) {
     return json({ ok: false, ...shape, status: apiStatus(e), error: String(e?.message ?? e).slice(0, 300) });
   }
 }
+
+/** GET /v1/admin/launch: owner launch dashboard numbers (installs, tiers, Lil XV use, reports, renders). */
+export async function adminLaunch(env, day) {
+  const first = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
+  const dayStart = Date.parse(`${day}T00:00:00Z`);
+  const [devices, newToday, tiers, aiToday, aiCustomersToday, reports, rendersToday] = await Promise.all([
+    first("SELECT COUNT(*) AS n FROM devices"),
+    first("SELECT COUNT(*) AS n FROM devices WHERE created_at >= ?", dayStart),
+    env.DB.prepare("SELECT tier, COUNT(*) AS n FROM devices GROUP BY tier").all(),
+    env.DB.prepare("SELECT kind, COUNT(*) AS n FROM ai_usage WHERE day = ? GROUP BY kind").bind(day).all(),
+    first("SELECT COUNT(DISTINCT device_id) AS n FROM ai_usage WHERE day = ? AND is_owner = 0", day),
+    first("SELECT COUNT(*) AS n FROM ai_reports"),
+    first("SELECT COUNT(*) AS n FROM jobs WHERE day = ?", day),
+  ]);
+  return json({
+    day,
+    key_set: !keyMissing(env),
+    installs: devices?.n ?? 0,
+    installs_today: newToday?.n ?? 0,
+    tiers: Object.fromEntries((tiers.results ?? []).map((r) => [r.tier, r.n])),
+    lil_xv_today: Object.fromEntries((aiToday.results ?? []).map((r) => [r.kind, r.n])),
+    lil_xv_creators_today: aiCustomersToday?.n ?? 0,
+    reports_total: reports?.n ?? 0,
+    renders_today: rendersToday?.n ?? 0,
+  });
+}

@@ -37,6 +37,9 @@ data class Settings(
     val apiDeviceId: String = "",
     val apiToken: String = "",
     val ownerApiKey: String = "",
+    val launchChecklist: String = "",
+    val playStoreUrl: String = "",
+    val waitlistUrl: String = com.example.xvcinematiq.domain.LaunchPlan.DEFAULT_WAITLIST_URL,
 )
 
 class Prefs(private val context: Context) {
@@ -62,6 +65,9 @@ class Prefs(private val context: Context) {
         val apiDevice = stringPreferencesKey("apiDeviceId")
         val apiToken = stringPreferencesKey("apiToken")
         val ownerApiKey = stringPreferencesKey("ownerApiKey")
+        val launchChecklist = stringPreferencesKey("launchChecklist")
+        val playStoreUrl = stringPreferencesKey("playStoreUrl")
+        val waitlistUrl = stringPreferencesKey("waitlistUrl")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map(::read)
@@ -89,6 +95,9 @@ class Prefs(private val context: Context) {
             apiDeviceId = p[K.apiDevice] ?: "",
             apiToken = p[K.apiToken] ?: "",
             ownerApiKey = p[K.ownerApiKey] ?: "",
+            launchChecklist = p[K.launchChecklist] ?: "",
+            playStoreUrl = p[K.playStoreUrl] ?: "",
+            waitlistUrl = p[K.waitlistUrl] ?: Settings().waitlistUrl,
         )
 
     suspend fun update(transform: (Settings) -> Settings) {
@@ -115,6 +124,9 @@ class Prefs(private val context: Context) {
             p[K.apiDevice] = s.apiDeviceId
             p[K.apiToken] = s.apiToken
             p[K.ownerApiKey] = s.ownerApiKey
+            p[K.launchChecklist] = s.launchChecklist
+            p[K.playStoreUrl] = s.playStoreUrl
+            p[K.waitlistUrl] = s.waitlistUrl
         }
     }
 

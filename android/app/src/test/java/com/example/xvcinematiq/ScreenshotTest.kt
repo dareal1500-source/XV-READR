@@ -55,5 +55,6 @@ class ScreenshotTest {
     @Test fun checkout() = shoot("4_checkout") { CheckoutScreen(it) }
     @Test fun treasury() = shoot("5_treasury") { TreasuryScreen(it) }
     @Test fun lilXv() = shoot("7_lil_xv") { LilXvScreen(it) }
+    @Test fun launch() = shoot("8_launch") { com.example.xvcinematiq.ui.LaunchScreen(it) }
     @Test fun render() = shoot("6_render") { RenderStudio(it, com.example.xvcinematiq.domain.LicenseTier.LITE_FREE) }
 }

@@ -41,6 +41,7 @@ enum class Tab(val label: String, val icon: ImageVector, val tag: String, val ow
     SUITES("Suites", Icons.Filled.Dashboard, "tab_suites"),
     ENGINE("Engine", Icons.Filled.Movie, "tab_engine"),
     MARKETING("Gameplan", Icons.Filled.Campaign, "tab_marketing"),
+    LAUNCH("Launch", Icons.Filled.RocketLaunch, "tab_launch", ownerOnly = true),
     FORGE("Forge", Icons.Filled.Code, "tab_forge", ownerOnly = true),
     CHECKOUT("Checkout", Icons.Filled.ShoppingCart, "tab_checkout"),
     TREASURY("Treasury", Icons.Filled.AccountBalance, "tab_treasury"),
@@ -74,6 +75,10 @@ fun XvRoot(vm: XvViewModel) {
             val isOwner by vm.ownerUnlocked.collectAsStateWithLifecycle()
             val tabs = Tab.values().filter { !it.ownerOnly || isOwner }
             LaunchedEffect(isOwner) { if (tab !in tabs) tab = Tab.SUITES }
+            val tabRequest by vm.tabRequest.collectAsStateWithLifecycle()
+            LaunchedEffect(tabRequest) {
+                tabRequest?.let { name -> Tab.values().firstOrNull { it.name == name && it in tabs }?.let { tab = it }; vm.consumeTabRequest() }
+            }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 700.dp
                 Scaffold(
@@ -89,6 +94,7 @@ fun XvRoot(vm: XvViewModel) {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
                                 when (tab) {
                                     Tab.LIL_XV -> LilXvScreen(vm)
+                                    Tab.LAUNCH -> LaunchScreen(vm)
                                     Tab.SUITES -> SuitesScreen(vm)
                                     Tab.ENGINE -> EngineScreen(vm)
                                     Tab.MARKETING -> GameplanScreen(vm)
