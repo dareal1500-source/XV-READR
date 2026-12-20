@@ -7,6 +7,7 @@ import * as admin from "./admin.js";
 import { listAudit, verifyChain, anomalies, appendAudit } from "./audit.js";
 import { adminLaunch, adminAi, adminCheck } from "./claude.js";
 import { utcDay } from "./logic.js";
+import * as ent from "./ent/api.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -170,6 +171,28 @@ async function route(request, env, ctx, url) {
     return new Response(JSON.stringify(ops.termSheet(deal, { name: "XV Industries LLC", email: env.COMPANY_EMAIL || null }), null, 2), {
       headers: { "content-type": "application/json", "cache-control": "no-store", "content-disposition": `attachment; filename="term-sheet-${deal.id}.json"` },
     });
+  }
+
+  // ---- Enterprise workspaces ----
+  if (m === "GET" && path === "/enterprise/workspaces") { need("ops.manage"); return json(await ent.adminListWorkspaces(env)); }
+  if (m === "POST" && path === "/enterprise/workspaces") {
+    need("admins.manage"); fresh();
+    const b = await body(request);
+    try {
+      const r = await ent.adminCreateWorkspace(env, b);
+      await appendAudit(env, { actor: me.email, actor_role: me.role, action: "ENTERPRISE_CHANGED", target: r.workspace_id, detail: `created ${b.tier}`, ip_hash: me.ip_hash });
+      return json(r, 201);
+    } catch (e) { return err(e.message, e.status ?? 400); }
+  }
+  const wm2 = path.match(/^\/enterprise\/workspaces\/(ws_[a-f0-9]{20})$/);
+  if (m === "PATCH" && wm2) {
+    need("admins.manage"); fresh();
+    const b = await body(request);
+    try {
+      const r = await ent.adminUpdateWorkspace(env, wm2[1], b);
+      await appendAudit(env, { actor: me.email, actor_role: me.role, action: "ENTERPRISE_CHANGED", target: wm2[1], detail: JSON.stringify(b).slice(0, 200), ip_hash: me.ip_hash });
+      return json(r);
+    } catch (e) { return err(e.message, e.status ?? 400); }
   }
 
   // ---- Operations (keys, music, presenters, renders, installs, social, Lil XV) ----

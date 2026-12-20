@@ -9,13 +9,13 @@ import {
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 
-function client(env) {
+export function client(env) {
   // This SDK release sends `apiKey` as an Authorization Bearer token; the Messages API
   // expects a Console key in `x-api-key`, so send it there explicitly.
   return new Anthropic({ apiKey: null, authToken: null, defaultHeaders: { "x-api-key": String(env.ANTHROPIC_API_KEY ?? "").trim() }, maxRetries: 2 });
 }
 
-function keyMissing(env) {
+export function keyMissing(env) {
   const k = String(env.ANTHROPIC_API_KEY ?? "");
   return !k || /^(YOUR_|MY_|PLACEHOLDER|DEFAULT_VALUE)/i.test(k);
 }
@@ -44,7 +44,7 @@ async function recordUsage(env, { device, owner, day, kind, model, usage }) {
   ).bind(device.id, day, kind, model, u.input, u.output, u.cacheRead, u.cacheWrite, owner ? 1 : 0, Date.now()).run();
 }
 
-function apiStatus(e) {
+export function apiStatus(e) {
   return e instanceof Anthropic.APIError ? (e.status ?? 500) : 500;
 }
 

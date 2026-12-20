@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>XV Cinematiq Enterprise</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{--obsidian:#070B14;--royal:#0B1633;--glass:rgba(15,29,58,.72);--glass-solid:#0F1D3A;--edge:rgba(243,211,122,.14);--edge2:rgba(255,255,255,.08);
+--gold:#D4AF37;--gold2:#F3D37A;--emerald:#22C55E;--cyan:#22D3EE;--coral:#F87171;--text:#EEF2FA;--mute:#9AA7C2;--mute2:#6E7B98;--accent:var(--gold2);
+--spring:cubic-bezier(.34,1.56,.64,1);--display:"Outfit",system-ui,sans-serif;--body:"Plus Jakarta Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--obsidian);color:var(--text);font:15px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(1100px 560px at 90% -10%,rgba(212,175,55,.10),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(34,211,238,.07),transparent 60%),linear-gradient(180deg,var(--royal),var(--obsidian) 45%);min-height:100vh}
+h1,h2,h3{font-family:var(--display);margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:8px}
+.mute{color:var(--mute)}.ok{color:var(--emerald)}.bad{color:var(--coral)}.warn{color:#FBBF24}.gold{color:var(--accent)}.mono{font-family:var(--mono);font-size:12.5px}
+.shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}.shell>*{min-width:0}
+aside{position:sticky;top:0;height:100vh;padding:20px 12px;border-right:1px solid var(--edge2);background:rgba(7,11,20,.6);backdrop-filter:blur(14px);overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px}.crest{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--gold2),var(--gold));display:grid;place-items:center;color:#1a1300;font:700 14px var(--display)}
+.brand b{font:700 14px var(--display);letter-spacing:1.2px;color:var(--accent)}.brand small{display:block;color:var(--mute2);font-size:11px}
+nav button{display:flex;width:100%;align-items:center;gap:10px;padding:10px 12px;margin:2px 0;border:1px solid transparent;border-radius:12px;background:none;color:var(--mute);cursor:pointer;text-align:left;transition:all .25s var(--spring)}
+nav button:hover{color:var(--text)}nav button[aria-current=page]{color:var(--accent);border-color:var(--edge);background:linear-gradient(90deg,rgba(212,175,55,.14),transparent)}
+main{padding:20px clamp(14px,3vw,32px) 40px;max-width:1240px;width:100%;min-width:0}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}.top h1{font-size:24px;flex:1;min-width:180px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;border:1px solid var(--edge2);background:rgba(255,255,255,.03);font-size:12.5px;color:var(--mute);cursor:default}
+button.chip{cursor:pointer}button.chip[aria-pressed=true]{border-color:var(--gold);color:var(--accent);background:rgba(212,175,55,.12)}
+.card{background:var(--glass);border:1px solid var(--edge2);border-radius:16px;padding:18px;margin-bottom:16px;backdrop-filter:blur(16px);animation:rise .4s var(--spring) both}
+.card h2{font-size:17px;margin-bottom:10px;color:var(--accent)}@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr))}.cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.tile{padding:14px;border-radius:14px;border:1px solid var(--edge2);background:rgba(7,11,20,.45)}.tile b{display:block;font:600 22px var(--display)}.tile span{font-size:12.5px;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 15px;border-radius:12px;border:1px solid var(--edge2);background:rgba(255,255,255,.04);cursor:pointer;transition:transform .2s var(--spring)}
+.btn:hover{transform:translateY(-1px)}.btn.primary{background:linear-gradient(135deg,var(--gold2),var(--gold));border-color:var(--gold);color:#1a1300;font-weight:700}.btn.danger{border-color:rgba(248,113,113,.5);color:var(--coral)}
+.btn.small{min-height:34px;padding:5px 10px;font-size:13px;border-radius:10px}.btn:disabled{opacity:.45;cursor:default;transform:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.spacer{flex:1}
+label.f{display:block;font-size:12.5px;color:var(--mute);margin:10px 0 5px}
+.i{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--edge2);background:rgba(7,11,20,.6)}.i:focus{border-color:var(--gold);outline:none}textarea.i{min-height:90px;resize:vertical}
+.tw{overflow-x:auto;border-radius:12px;border:1px solid var(--edge2)}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--edge2);vertical-align:top}th{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.8px;color:var(--mute2);background:rgba(7,11,20,.5)}tr:last-child td{border-bottom:none}
+.chat{display:grid;grid-template-columns:240px 1fr;gap:16px;min-height:70vh}.chat>*{min-width:0}
+.threads{max-height:72vh;overflow:auto}.threads button{display:block;width:100%;text-align:left;padding:9px 10px;border-radius:10px;border:1px solid transparent;background:none;color:var(--mute);cursor:pointer;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.threads button[aria-current=true]{border-color:var(--edge);color:var(--accent)}
+.log{display:flex;flex-direction:column;gap:12px;max-height:58vh;overflow:auto;padding:4px}
+.msg{padding:12px 14px;border-radius:14px;max-width:88%;white-space:pre-wrap;word-wrap:break-word}.msg.user{align-self:flex-end;background:rgba(212,175,55,.14);border:1px solid var(--edge)}.msg.assistant{align-self:flex-start;background:rgba(7,11,20,.55);border:1px solid var(--edge2)}
+.msg .tools{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.src{font-size:12.5px;color:var(--cyan);margin-top:6px}
+.compose{display:flex;gap:8px;align-items:flex-end;margin-top:12px}.compose textarea{min-height:52px;max-height:200px}
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04));background-size:200% 100%;animation:sh 1.2s infinite;margin:8px 0}@keyframes sh{to{background-position:-200% 0}}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);opacity:0;padding:12px 16px;border-radius:12px;background:var(--glass-solid);border:1px solid var(--edge);max-width:min(560px,92vw);transition:all .35s var(--spring);z-index:30}.toast.show{opacity:1;transform:translateX(-50%)}.toast.e{border-color:rgba(248,113,113,.6)}
+.veil{position:fixed;inset:0;background:rgba(3,6,12,.7);backdrop-filter:blur(6px);display:grid;place-items:center;z-index:20;padding:16px}.modal{width:min(560px,100%);max-height:90vh;overflow:auto;background:var(--glass-solid);border:1px solid var(--edge);border-radius:20px;padding:22px}
+.meter{height:8px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden}.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--gold2))}
+.ring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:600 13px var(--mono);background:conic-gradient(var(--cyan) calc(var(--p)*1%),rgba(255,255,255,.08) 0)}.ring span{width:52px;height:52px;border-radius:50%;background:var(--glass-solid);display:grid;place-items:center}
+.center{min-height:100vh;display:grid;place-items:center;padding:16px}.center .card{width:min(440px,100%);padding:28px}
+@media (max-width:900px){.shell{grid-template-columns:1fr}aside{position:sticky;top:0;height:auto;z-index:5;padding:10px;border-right:none;border-bottom:1px solid var(--edge2)}nav{display:flex;gap:6px;overflow-x:auto}nav button{width:auto;white-space:nowrap;margin:0}.chat{grid-template-columns:1fr}.threads{max-height:180px}.msg{max-width:100%}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v; else if (k === "style") el.setAttribute("style", v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (k === "value") el.value = v; else if (k === "checked") el.checked = !!v;
+    else el.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const kid of kids.flat(Infinity)) { if (kid == null || kid === false) continue; el.append(kid instanceof Node ? kid : document.createTextNode(String(kid))); }
+  return el;
+}
+const $ = (id) => document.getElementById(id);
+const clear = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };
+const put = (el, ...kids) => { for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k instanceof Node ? k : String(k)); return el; };
+const num = (n) => n == null ? "Custom" : Number(n).toLocaleString("en-US");
+const when = (ms) => ms ? new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+function toast(t, bad) { const e = $("toast"); e.textContent = t; e.className = "toast show" + (bad ? " e" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => e.className = "toast", 5000); }
+function table(head, rows, empty) { return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, head.map((x) => h("th", { scope: "col" }, x)))), h("tbody", {}, rows.length ? rows : h("tr", {}, h("td", { colspan: head.length, class: "mute" }, empty || "Nothing yet."))))); }
+function field(label, input) { const id = "f" + Math.random().toString(36).slice(2, 8); input.id = id; return h("div", {}, h("label", { class: "f", for: id }, label), input); }
+const I = (p = {}) => h("input", { class: "i", autocomplete: "off", ...p });
+const skel = () => h("div", {}, h("div", { class: "skel", style: "width:80%" }), h("div", { class: "skel", style: "width:60%" }), h("div", { class: "skel", style: "width:70%" }));
+function busy(btn, fn) { return async (e) => { e && e.preventDefault(); btn.disabled = true; try { await fn(); } catch (x) { toast(x.message || "Something went wrong.", true); } finally { btn.disabled = false; } }; }
+function B(label, fn, cls = "", attrs = {}) { const b = h("button", { class: "btn " + cls, type: "button", ...attrs }, label); b.onclick = busy(b, fn); return b; }
+
+const b64uToBuf = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); s += "===".slice((s.length + 3) % 4); return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer; };
+const bufToB64u = (b) => { let s = ""; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+async function passkeyCreate(o) {
+  const c = await navigator.credentials.create({ publicKey: { ...o, challenge: b64uToBuf(o.challenge), user: { ...o.user, id: b64uToBuf(o.user.id) }, excludeCredentials: (o.excludeCredentials || []).map((x) => ({ ...x, id: b64uToBuf(x.id) })) } });
+  return { id: c.id, rawId: bufToB64u(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(), authenticatorAttachment: c.authenticatorAttachment || undefined,
+    response: { clientDataJSON: bufToB64u(c.response.clientDataJSON), attestationObject: bufToB64u(c.response.attestationObject), transports: c.response.getTransports ? c.response.getTransports() : [] } };
+}
+async function passkeyGet(o) {
+  const c = await navigator.credentials.get({ publicKey: { ...o, challenge: b64uToBuf(o.challenge), allowCredentials: (o.allowCredentials || []).map((x) => ({ ...x, id: b64uToBuf(x.id) })) } });
+  return { id: c.id, rawId: bufToB64u(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(), authenticatorAttachment: c.authenticatorAttachment || undefined,
+    response: { clientDataJSON: bufToB64u(c.response.clientDataJSON), authenticatorData: bufToB64u(c.response.authenticatorData), signature: bufToB64u(c.response.signature), userHandle: c.response.userHandle ? bufToB64u(c.response.userHandle) : undefined } };
+}
+async function api(path, opts = {}) {
+  const headers = { "x-xv-csrf": "1", ...(opts.json !== undefined ? { "content-type": "application/json" } : {}), ...(opts.headers || {}) };
+  const res = await fetch("/enterprise/api" + path, { method: opts.method || "GET", headers, credentials: "same-origin", body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.body });
+  if (opts.raw && res.ok) return res;
+  let d = {}; try { d = await res.json(); } catch {}
+  if (res.status === 401 && S.me) { S.me = null; signIn("Your session ended. Sign in again."); throw new Error("Sign in again."); }
+  if (!res.ok) throw new Error(d.error || "Error " + res.status);
+  return d;
+}
+
+const S = { me: null, view: "lilxv", thread: null, mode: "CONCIERGE", depth: "STANDARD", useDocs: true };
+const can = (p) => S.me && S.me.perms.includes(p);
+
+function brandBox(sub) { return h("div", { class: "brand", style: "padding:0 0 14px" }, h("div", { class: "crest" }, "XV"), h("div", {}, h("b", {}, "CINEMATIQ ENTERPRISE"), h("small", {}, sub || "Powered by Lil XV on Claude"))); }
+
+async function signIn(msg) {
+  const root = clear($("root"));
+  const errEl = h("p", { class: "bad", role: "alert" }, msg || "");
+  root.append(h("div", { class: "center" }, h("div", { class: "card" }, brandBox(), h("h1", { class: "gold", style: "font-size:24px" }, "Sign in"),
+    h("p", { class: "mute" }, "Use the passkey you saved when you joined (fingerprint, face, PIN or security key). No password."),
+    B("Use my passkey", async () => {
+      const s = await api("/login/start", { method: "POST", json: {} });
+      const response = await passkeyGet(s.options);
+      await api("/login/finish", { method: "POST", json: { response } });
+      boot();
+    }, "primary", { style: "width:100%" }), errEl,
+    h("p", { class: "mute", style: "font-size:13px;margin-top:16px" }, "New here? Open the invite link your workspace owner sent you."))));
+}
+
+async function join(token) {
+  const root = clear($("root"));
+  let info;
+  try { info = await api("/join/start", { method: "POST", json: { token } }); }
+  catch (e) { root.append(h("div", { class: "center" }, h("div", { class: "card" }, brandBox(), h("h1", { class: "gold" }, "Invite problem"), h("p", { class: "bad" }, e.message)))); return; }
+  root.append(h("div", { class: "center" }, h("div", { class: "card" }, brandBox(), h("h1", { class: "gold", style: "font-size:24px" }, "Join " + info.workspace),
+    h("p", {}, "You're joining as ", h("b", {}, info.role.toLowerCase()), "."), h("p", { class: "mute" }, "Save a passkey on this device. It's your sign-in and your second factor in one."),
+    B("Create my passkey", async () => {
+      const response = await passkeyCreate(info.options);
+      await api("/join/finish", { method: "POST", json: { response } });
+      history.replaceState(null, "", "/enterprise");
+      boot();
+    }, "primary", { style: "width:100%" }))));
+}
+
+const VIEWS = [["lilxv", "✦", "Lil XV", "chat"], ["knowledge", "▤", "Knowledge", "chat"], ["memory", "◎", "Memory", "chat"], ["approvals", "✓", "Approvals", null], ["team", "♛", "Team", null], ["analytics", "◈", "Analytics", "analytics.read"], ["settings", "⚙", "Settings", "settings.manage"]];
+async function boot() {
+  try { S.me = await api("/me"); } catch { return signIn(); }
+  if (S.me.workspace.branding && S.me.workspace.branding.accent) document.documentElement.style.setProperty("--accent", S.me.workspace.branding.accent);
+  const nav = h("nav", { "aria-label": "Workspace" });
+  for (const [k, ico, label, perm] of VIEWS) if (!perm || can(perm)) nav.append(h("button", { type: "button", "data-v": k, onclick: () => go(k) }, h("span", { "aria-hidden": "true" }, ico), label));
+  const wl = S.me.workspace.branding && S.me.workspace.branding.white_label;
+  put(clear($("root")), h("div", { class: "shell" }, h("aside", {}, brandBox(wl ? (S.me.workspace.branding.display_name || S.me.workspace.name) : S.me.workspace.name), nav),
+    h("main", {}, h("div", { class: "top", id: "top" }), h("div", { id: "view" }))));
+  go(S.view);
+}
+function drawTop() {
+  const L = S.me.limits;
+  const pct = L.ai_credits ? Math.min(100, Math.round(L.ai_used / L.ai_credits * 100)) : 0;
+  put(clear($("top")), h("h1", {}, (VIEWS.find((v) => v[0] === S.view) || [])[2]), h("span", { class: "chip" }, S.me.workspace.tier_label),
+    h("span", { class: "chip" }, `Lil XV ${L.ai_credits ? pct + "% used" : "custom allowance"}`), h("span", { class: "chip" }, `${L.seats_used}/${L.seats} seats`), h("span", { class: "chip mono" }, S.me.member.role),
+    B("Sign out", async () => { await api("/logout", { method: "POST", json: {} }); signIn("Signed out."); }, "small"));
+}
+function go(v) {
+  S.view = v;
+  document.querySelectorAll("nav button").forEach((b) => { if (b.dataset.v === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  drawTop();
+  const view = clear($("view")); view.append(h("div", { class: "card" }, skel()));
+  (V[v] || (async () => {}))(view).catch((e) => put(clear(view), h("div", { class: "card" }, h("p", { class: "bad" }, e.message))));
+}
+const V = {};
+
+// ---------- Lil XV ----------
+V.lilxv = async (view) => {
+  const t = await api("/threads");
+  const list = h("div", { class: "threads", role: "list" });
+  const log = h("div", { class: "log", "aria-live": "polite" });
+  const box = h("textarea", { class: "i", placeholder: "Ask Lil XV…", "aria-label": "Message Lil XV" });
+  const modeRow = h("div", { class: "row", role: "group", "aria-label": "Mode" });
+  const drawModes = () => put(clear(modeRow), Object.entries(S.me.modes).map(([k, label]) => h("button", { type: "button", class: "chip", "aria-pressed": String(S.mode === k), onclick: () => { S.mode = k; drawModes(); } }, label)),
+    h("select", { class: "i", style: "width:auto", "aria-label": "Depth", onchange: (e) => S.depth = e.target.value }, [["QUICK", "Quick"], ["STANDARD", "Standard"], ["DEEP", "Deep"]].map(([k, l]) => h("option", { value: k, selected: S.depth === k }, l))),
+    h("label", { class: "chip" }, h("input", { type: "checkbox", checked: S.useDocs, onchange: (e) => S.useDocs = e.target.checked }), " Use workspace docs"));
+  drawModes();
+  const drawList = () => put(clear(list), B("+ New thread", async () => { S.thread = null; put(clear(log), h("p", { class: "mute" }, "New thread. Pick a mode and ask.")); drawList(); }, "small", { style: "width:100%;margin-bottom:8px" }),
+    t.threads.map((x) => h("button", { type: "button", "aria-current": String(S.thread === x.id), title: x.title, onclick: () => openThread(x.id) }, (x.shared ? "⇄ " : "") + x.title)));
+  const bubble = (role, text, sources) => {
+    const body = h("div", {}, text);
+    const tools = role === "assistant" ? h("div", { class: "tools" },
+      B("Copy", async () => { await navigator.clipboard.writeText(body.textContent); toast("Copied."); }, "small"),
+      B("Read aloud", async () => { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(body.textContent.slice(0, 4000))); }, "small"),
+      can("memory.write") ? B("Pin to memory", async () => { const p = prompt("What should the team remember?", body.textContent.slice(0, 280)); if (!p) return; await api("/memory/pins", { method: "POST", json: { text: p } }); toast("Pinned."); }, "small") : null,
+      B("Send for approval", async () => sendForApproval(body.textContent), "small")) : null;
+    const src = sources && sources.length ? h("div", { class: "src" }, "Sources: ", sources.map((s) => s.ref + " " + s.doc).join(" · ")) : null;
+    return h("div", { class: "msg " + role }, body, src, tools);
+  };
+  async function openThread(id) {
+    S.thread = id; drawList(); put(clear(log), skel());
+    const r = await api("/threads/" + id);
+    put(clear(log), r.messages.map((m) => bubble(m.role, m.content, m.sources)));
+    log.scrollTop = log.scrollHeight;
+  }
+  const send = async () => {
+    const text = box.value.trim(); if (!text) return;
+    box.value = "";
+    log.querySelectorAll("p.mute").forEach((x) => x.remove());
+    log.append(bubble("user", text));
+    const out = h("div", {}, "…"); const wrap = h("div", { class: "msg assistant" }, out); log.append(wrap); log.scrollTop = log.scrollHeight;
+    const res = await fetch("/enterprise/api/chat", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-xv-csrf": "1" },
+      body: JSON.stringify({ thread_id: S.thread, mode: S.mode, depth: S.depth, prompt: text, use_docs: S.useDocs }) });
+    if (!res.ok || !res.body) { let d = {}; try { d = await res.json(); } catch {} wrap.remove(); throw new Error(d.error || "Lil XV couldn't answer."); }
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ""; let full = ""; let sources = [];
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf("\n\n")) >= 0) {
+        const line = buf.slice(0, i).replace(/^data: /, ""); buf = buf.slice(i + 2);
+        let ev; try { ev = JSON.parse(line); } catch { continue; }
+        if (ev.type === "meta") { if (!S.thread) { S.thread = ev.thread_id; t.threads.unshift({ id: ev.thread_id, title: text.slice(0, 60) }); drawList(); } sources = ev.sources || []; }
+        if (ev.type === "text") { full += ev.text; out.textContent = full; log.scrollTop = log.scrollHeight; }
+        if (ev.type === "error") { out.textContent = ev.message; out.className = "bad"; }
+        if (ev.type === "done" && ev.wrapped) toast("Memory wrapped (snapshot #" + ev.wrapped + ").");
+      }
+    }
+    wrap.replaceWith(bubble("assistant", full, sources.map((s) => ({ ref: s.ref, doc: s.doc }))));
+    S.me = await api("/me"); drawTop();
+  };
+  const sendBtn = B("Send", send, "primary");
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendBtn.click(); } });
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mic = SR ? B("🎙", async () => { const r = new SR(); r.lang = "en-US"; r.interimResults = false; r.onresult = (e) => { box.value += (box.value ? " " : "") + e.results[0][0].transcript; }; r.start(); toast("Listening…"); }, "", { "aria-label": "Dictate" }) : null;
+  put(clear(view), h("div", { class: "chat" }, h("div", { class: "card" }, list), h("div", { class: "card" }, modeRow, h("div", { style: "height:10px" }), log, h("div", { class: "compose" }, h("div", { class: "spacer" }, box), mic, sendBtn),
+    h("p", { class: "mute", style: "font-size:12.5px;margin:8px 0 0" }, "Personal data (SSNs, cards, emails, phones, addresses) is removed before Lil XV sees it. Lil XV never sends anything outside the workspace on its own."))));
+  drawList();
+  if (S.thread) openThread(S.thread).catch(() => {}); else log.append(h("p", { class: "mute" }, "Pick a mode, then ask anything. Answers that use your documents show their sources."));
+  if (!can("chat")) { box.disabled = true; box.placeholder = "Viewers can read shared threads but can't chat."; }
+};
+async function sendForApproval(text) {
+  const w = await api("/webhooks");
+  if (!w.webhooks.length) return toast("No automations are set up yet. An admin can add one in Settings.", true);
+  const sel = h("select", { class: "i" }, w.webhooks.map((x) => h("option", { value: x.id }, x.name)));
+  const title = I({ value: "From Lil XV" }), body = h("textarea", { class: "i" }); body.value = text;
+  const veil = h("div", { class: "veil", role: "dialog", "aria-modal": "true", "aria-label": "Send for approval" }, h("div", { class: "modal" }, h("h2", { class: "gold" }, "Send for approval"),
+    h("p", { class: "mute" }, "A teammate with approval rights must OK it before anything leaves the workspace."), field("Automation", sel), field("Title", title), field("Content", body),
+    h("div", { class: "row", style: "margin-top:12px" }, B("Request approval", async () => { await api("/approvals", { method: "POST", json: { webhook_id: sel.value, title: title.value, text: body.value } }); veil.remove(); toast("Sent to the approval queue."); }, "primary"), B("Cancel", async () => veil.remove()))));
+  document.body.append(veil);
+}
+
+// ---------- Knowledge ----------
+V.knowledge = async (view) => {
+  const r = await api("/docs");
+  const file = h("input", { class: "i", type: "file", accept: ".pdf,.docx,.txt,.md,.csv,.json" });
+  const pct = Math.min(100, Math.round(r.used_bytes / r.limit_bytes * 100));
+  put(clear(view), h("div", { class: "card" }, h("h2", {}, "Knowledge vault"), h("p", { class: "mute" }, "Upload SOPs, briefs and contracts. Lil XV searches them and cites the part it used. Files are checked, personal data is redacted, and only your workspace can search them."),
+    h("div", { class: "meter", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: `width:${pct}%` })), h("p", { class: "mute mono" }, `${(r.used_bytes / 1e6).toFixed(1)} MB of ${(r.limit_bytes / 1e9).toFixed(0)} GB`),
+    can("docs.write") ? h("div", {}, field("PDF, Word, text, Markdown, CSV or JSON (10 MB max)", file), h("div", { style: "height:10px" }), B("Upload and index", async () => {
+      const f = file.files[0]; if (!f) throw new Error("Pick a file.");
+      toast("Reading and indexing… this can take a minute for big PDFs.");
+      const out = await api("/docs?name=" + encodeURIComponent(f.name), { method: "POST", body: f, headers: { "content-type": f.type || "application/octet-stream" } });
+      toast(`Indexed in ${out.chunks} parts.`); go("knowledge");
+    }, "primary")) : null),
+    h("div", { class: "card" }, table(["Document", "Type", "Size", "Parts", "Added", ""], r.docs.map((d) => h("tr", {}, h("td", {}, d.name), h("td", { class: "mono" }, d.kind), h("td", {}, (d.bytes / 1e6).toFixed(2) + " MB"), h("td", {}, d.chunks), h("td", {}, when(d.created_at)),
+      h("td", {}, can("docs.write") ? B("Delete", async () => { if (!confirm("Delete " + d.name + "?")) return; await api("/docs/" + d.id, { method: "DELETE" }); go("knowledge"); }, "small danger") : null))), "No documents yet.")));
+};
+
+// ---------- Memory ----------
+V.memory = async (view) => {
+  const r = await api("/memory");
+  const last = r.snapshots[0];
+  const age = last ? Math.round((Date.now() - last.at) / 1000) : null;
+  const ringP = age == null ? 0 : Math.max(0, 100 - Math.min(100, age / r.policy.SECONDS * 100));
+  const verifyOut = h("span", { class: "mute" });
+  const pin = I({ placeholder: "Something the whole team wants Lil XV to remember" });
+  put(clear(view), h("div", { class: "cols" },
+    h("div", { class: "card" }, h("h2", {}, "30-second memory wrap"), h("div", { class: "row" }, h("div", { class: "ring", style: `--p:${ringP}` }, h("span", {}, age == null ? "—" : age < 120 ? age + "s" : Math.round(age / 60) + "m")),
+      h("div", {}, h("b", {}, r.policy.NAME), h("div", { class: "mute" }, `Saves every ${r.policy.SECONDS}s of activity or every ${r.policy.PROMPTS} prompts. Snapshots are hash-chained; history kept ${r.cold_days} days.`))),
+      h("div", { style: "height:10px" }), B("Verify snapshot chain", async () => { const v = await api("/memory/verify"); verifyOut.className = v.ok ? "ok" : "bad"; verifyOut.textContent = v.ok ? `✓ ${v.count} snapshots intact` : `✗ broken at #${v.broken_at}`; }), " ", verifyOut),
+    h("div", { class: "card" }, h("h2", {}, "Team memory"), r.pins.length ? r.pins.map((p) => h("div", { class: "row", style: "margin:6px 0" }, h("div", { class: "spacer" }, p.text), can("memory.write") ? B("Remove", async () => { await api("/memory/pins/" + p.id, { method: "DELETE" }); go("memory"); }, "small") : null)) : h("p", { class: "mute" }, "Nothing pinned yet."),
+      can("memory.write") ? h("div", { class: "row", style: "margin-top:10px" }, h("div", { class: "spacer" }, pin), B("Pin", async () => { await api("/memory/pins", { method: "POST", json: { text: pin.value } }); go("memory"); }, "primary")) : null)),
+    h("div", { class: "card" }, h("h2", {}, "Snapshots"), table(["#", "When", "Why", "Hash", ""], r.snapshots.map((s) => h("tr", {}, h("td", { class: "mono" }, s.seq), h("td", {}, when(s.at)), h("td", {}, s.reason), h("td", { class: "mono mute" }, s.hash.slice(0, 12)),
+      h("td", {}, can("settings.manage") ? B("Restore", async () => { if (!confirm(`Restore team memory to snapshot #${s.seq}? It's checked for tampering first.`)) return; const out = await api("/memory/restore/" + s.seq, { method: "POST", json: {} }); toast(`Restored ${out.restored_pins} pins.`); go("memory"); }, "small") : null))))));
+};
+
+// ---------- Approvals ----------
+V.approvals = async (view) => {
+  const r = await api("/approvals");
+  put(clear(view), h("div", { class: "card" }, h("h2", {}, "Approval queue"), h("p", { class: "mute" }, "Nothing leaves the workspace without a second person's OK. Requesters can't approve their own items."),
+    table(["When", "Automation", "Content", "Status", ""], r.approvals.map((a) => h("tr", {}, h("td", {}, when(a.created_at)), h("td", {}, a.hook_name || ""), h("td", {}, h("b", {}, a.payload.title || ""), h("div", { class: "mute" }, String(a.payload.text || "").slice(0, 200))),
+      h("td", { class: a.status === "sent" ? "ok" : a.status.startsWith("failed") || a.status === "rejected" ? "bad" : "warn" }, a.status),
+      h("td", {}, a.status === "pending" && can("approvals.decide") && a.requested_by !== S.me.member.id ? h("div", { class: "row" }, B("Approve & send", async () => { const o = await api(`/approvals/${a.id}/approve`, { method: "POST", json: {} }); toast("Result: " + o.status); go("approvals"); }, "small primary"), B("Reject", async () => { await api(`/approvals/${a.id}/reject`, { method: "POST", json: {} }); go("approvals"); }, "small danger")) : null))), "No requests.")));
+};
+
+// ---------- Team ----------
+V.team = async (view) => {
+  const r = await api("/team");
+  const email = I({ type: "email", placeholder: "teammate@company.com" });
+  const role = h("select", { class: "i" }, r.roles.filter((x) => x !== "OWNER" || S.me.member.role === "OWNER").map((x) => h("option", { value: x, selected: x === "CREATOR" }, x)));
+  put(clear(view), h("div", { class: "card" }, h("h2", {}, `Team · ${S.me.limits.seats_used}/${S.me.limits.seats} seats`),
+    table(["Member", "Role", "Status", "Last sign-in", ""], r.members.map((m) => h("tr", {}, h("td", {}, m.email), h("td", {}, can("team.manage") && m.id !== S.me.member.id ? h("select", { class: "i", onchange: async (e) => { try { await api("/team/" + m.id, { method: "PATCH", json: { role: e.target.value } }); toast("Role changed."); } catch (x) { toast(x.message, true); go("team"); } } }, r.roles.map((x) => h("option", { value: x, selected: x === m.role }, x))) : m.role),
+      h("td", { class: m.status === "active" ? "ok" : m.status === "invited" ? "warn" : "bad" }, m.status), h("td", {}, when(m.last_login_at)),
+      h("td", {}, can("team.manage") && m.id !== S.me.member.id && m.status !== "disabled" ? B("Turn off", async () => { if (!confirm("Turn off this member's access?")) return; await api("/team/" + m.id, { method: "PATCH", json: { status: "disabled" } }); go("team"); }, "small danger") : null))))),
+    can("team.manage") ? h("div", { class: "card" }, h("h2", {}, "Invite someone"), h("p", { class: "mute" }, "You'll get a private link to send them yourself. It works once and expires in 7 days. They sign in with a passkey."),
+      h("div", { class: "cols" }, field("Email", email), field("Role", role)), h("div", { style: "height:10px" }),
+      B("Make invite link", async () => { const out = await api("/team", { method: "POST", json: { email: email.value, role: role.value } }); await navigator.clipboard.writeText(out.invite_link).catch(() => {}); prompt("Invite link (copied). Send it privately:", out.invite_link); go("team"); }, "primary")) : null,
+    h("div", { class: "card" }, h("h2", {}, "Roles"), h("p", { class: "mute" }, "Owner and Admin: everything, including team, approvals, settings and automations. Creator: chat, memory, documents. Analyst: chat, analytics, exports. Viewer: read shared threads.")));
+};
+
+// ---------- Analytics ----------
+V.analytics = async (view) => {
+  const a = await api("/analytics");
+  const pct = a.allowance ? Math.min(100, Math.round(a.used / a.allowance * 100)) : 0;
+  put(clear(view), h("div", { class: "card" }, h("h2", {}, "This month · " + a.month), h("div", { class: "grid" },
+    h("div", { class: "tile" }, h("b", { class: "gold" }, a.allowance ? pct + "%" : "Custom"), h("span", {}, "Lil XV allowance used")), h("div", { class: "tile" }, h("b", {}, num(a.used)), h("span", {}, "Credits used")),
+    h("div", { class: "tile" }, h("b", {}, num(a.threads)), h("span", {}, "Threads")), h("div", { class: "tile" }, h("b", {}, num(a.docs)), h("span", {}, "Documents"))),
+    h("div", { style: "height:10px" }), h("div", { class: "meter" }, h("i", { style: `width:${pct}%` })), h("p", { class: "mute", style: "font-size:12.5px" }, "Credits = input tokens + 5 × output tokens."),
+    can("export") ? B("Export my threads (JSON, redacted)", async () => { const res = await api("/export", { raw: true }); const blob = await res.blob(); const link = h("a", { href: URL.createObjectURL(blob), download: "xv-workspace-export.json" }); document.body.append(link); link.click(); link.remove(); }) : null),
+    h("div", { class: "cols" }, h("div", { class: "card" }, h("h2", {}, "By member"), table(["Member", "Calls", "Credits"], a.by_member.map((m) => h("tr", {}, h("td", {}, m.email), h("td", {}, num(m.calls)), h("td", {}, num(m.credits)))))),
+      h("div", { class: "card" }, h("h2", {}, "By model"), table(["Model", "Calls", "Input", "Output"], a.by_model.map((m) => h("tr", {}, h("td", { class: "mono" }, m.model), h("td", {}, num(m.calls)), h("td", {}, num(m.input)), h("td", {}, num(m.output))))))),
+    h("div", { class: "card" }, h("h2", {}, "Activity"), table(["When", "What", "Detail"], a.activity.map((x) => h("tr", {}, h("td", {}, when(x.at)), h("td", { class: "mono" }, x.action), h("td", {}, x.detail || ""))))));
+};
+
+// ---------- Settings ----------
+V.settings = async (view) => {
+  const b = S.me.workspace.branding || {};
+  const wl = h("input", { type: "checkbox", checked: b.white_label }), accent = I({ type: "color", value: b.accent || "#F3D37A", style: "height:44px;padding:4px" }), dn = I({ value: b.display_name || "", placeholder: "Name shown in the app" });
+  const w = await api("/webhooks");
+  const hn = I({ placeholder: "Make scenario: post approved copy" }), hu = I({ placeholder: "https://hook.us2.make.com/…" });
+  const L = S.me.limits;
+  put(clear(view), 
+    h("div", { class: "card" }, h("h2", {}, "Plan"), h("div", { class: "grid" }, h("div", { class: "tile" }, h("b", { class: "gold" }, S.me.workspace.tier_label), h("span", {}, S.me.workspace.billing)),
+      h("div", { class: "tile" }, h("b", {}, L.seats), h("span", {}, "Seats")), h("div", { class: "tile" }, h("b", {}, num(L.ai_credits)), h("span", {}, "Lil XV credits / month")),
+      h("div", { class: "tile" }, h("b", {}, L.rag_gb + " GB"), h("span", {}, "Document space")), h("div", { class: "tile" }, h("b", {}, L.cold_days + " d"), h("span", {}, "Memory history")), h("div", { class: "tile" }, h("b", {}, L.webhooks), h("span", {}, "Automations")))),
+    h("div", { class: "card" }, h("h2", {}, "Branding"), h("label", { class: "f" }, wl, " White-label (show your name instead of XV's)"), field("Display name", dn), field("Accent color", accent), h("div", { style: "height:10px" }),
+      B("Save branding", async () => { await api("/settings", { method: "PUT", json: { white_label: wl.checked, accent: accent.value, display_name: dn.value } }); toast("Saved."); S.me = await api("/me"); boot(); }, "primary")),
+    h("div", { class: "card" }, h("h2", {}, `Automations · ${w.webhooks.length}/${w.limit}`), h("p", { class: "mute" }, "Connect Make, n8n or Zapier. Items only go out after someone approves them in the Approval queue. Each request is signed (X-XV-Signature)."),
+      table(["Name", "Link", "Added"], w.webhooks.map((x) => h("tr", {}, h("td", {}, x.name), h("td", { class: "mono" }, x.url.slice(0, 48)), h("td", {}, when(x.created_at))))),
+      can("webhooks.manage") ? h("div", {}, h("div", { class: "cols" }, field("Name", hn), field("Webhook link (https)", hu)), h("div", { style: "height:10px" }),
+        B("Add automation", async () => { const o = await api("/webhooks", { method: "POST", json: { name: hn.value, url: hu.value } }); prompt("Signing secret (shown once). Paste it into your automation:", o.signing_secret); go("settings"); }, "primary")) : null),
+    h("div", { class: "card" }, h("h2", {}, "Single sign-on"), h("p", { class: "mute" }, "SAML / OIDC single sign-on, domain verification and SCIM seat sync are available on request for Tier 3 and up. Contact XV Industries to connect your identity provider.")));
+};
+
+const token = location.pathname === "/enterprise/join" && location.hash.length > 20 ? location.hash.slice(1) : null;
+if (token) join(token); else boot();
+</script>
+</body>
+</html>

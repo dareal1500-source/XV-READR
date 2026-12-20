@@ -132,6 +132,7 @@ function h(tag, props, ...kids) {
 }
 const $ = (id) => document.getElementById(id);
 const clear = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };
+const put = (el, ...kids) => { for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k instanceof Node ? k : String(k)); return el; };
 const fmtTime = (ms) => ms ? new Date(ms).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 const num = (n) => Number(n || 0).toLocaleString("en-US");
 function safeUrl(u) { try { const x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch { return null; } }
@@ -238,7 +239,7 @@ async function showLogin(msg) {
 // ---------- Shell ----------
 const VIEWS = [
   ["command", "◈", "Command", "overview"], ["vault", "⬢", "Identity Vault", "vault.read"], ["security", "⛨", "Security", "audit.read"],
-  ["launch", "✦", "Launch Room", "launch.manage"], ["partner", "◆", "Anthropic Desk", "partner.manage"], ["ops", "⚙", "Operations", "ops.manage"],
+  ["launch", "✦", "Launch Room", "launch.manage"], ["enterprise", "◇", "Enterprise", "ops.manage"], ["partner", "◆", "Anthropic Desk", "partner.manage"], ["ops", "⚙", "Operations", "ops.manage"],
   ["team", "♛", "Team & Passkeys", null],
 ];
 async function boot() {
@@ -261,7 +262,7 @@ function drawTop() {
   const ms = Date.parse("2027-01-01T01:00:00Z") - Date.now();
   const cd = ms <= 0 ? "LIVE" : `Drop in ${Math.floor(ms / 864e5)}d ${Math.floor(ms % 864e5 / 36e5)}h ${Math.floor(ms % 36e5 / 6e4)}m`;
   const title = (VIEWS.find((x) => x[0] === STATE.view) || [])[2] || "";
-  clear(t).append(h("h1", {}, title), h("span", { class: "chip goldc" }, cd),
+  put(clear(t), h("h1", {}, title), h("span", { class: "chip goldc" }, cd),
     h("span", { class: "chip" }, h("span", { class: "dot " + (STATE.me.step_up_fresh ? "on" : "") }), STATE.me.step_up_fresh ? "Passkey fresh" : "Passkey needed for sensitive steps"),
     h("span", { class: "chip mono" }, STATE.me.role), B("Sign out", async () => { await api("/auth/logout", { method: "POST", json: {} }); showLogin("Signed out."); }, "small"));
 }
@@ -270,7 +271,7 @@ function go(v) {
   document.querySelectorAll("nav button").forEach((b) => { if (b.dataset.v === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   drawTop();
   const view = clear($("view")); view.append(h("div", { class: "card" }, skel(4)));
-  (VIEW_FN[v] || (() => {}))(view).catch((e) => { clear(view).append(h("div", { class: "card" }, h("p", { class: "bad" }, e.message))); });
+  (VIEW_FN[v] || (() => {}))(view).catch((e) => { put(clear(view), h("div", { class: "card" }, h("p", { class: "bad" }, e.message))); });
 }
 
 // ---------- Command overview ----------
@@ -282,7 +283,7 @@ VIEW_FN.command = async (view) => {
     ["Lil XV chats today", (l.lil_xv_today || {}).chat || 0, "c"], ["Renders today", l.renders_today], ["Waitlist", o.waitlist, "g"], ["Vault records", (o.vault || {}).active || 0], ["Shredded", (o.vault || {}).shredded || 0]];
   const sw = o.switches;
   const swRow = (label, on, goodWhenOn) => h("div", { class: "switch" }, h("span", { class: "dot " + ((on === goodWhenOn) ? "on" : "off") }), h("div", { class: "t" }, h("b", {}, label), h("span", {}, on ? "ON" : "OFF")));
-  clear(view).append(
+  put(clear(view), 
     h("div", { class: "card" }, h("h2", {}, "Executive overview"), h("div", { class: "grid" }, tiles.map(([a, b, c]) => h("div", { class: "tile " + (c || "") }, h("b", {}, num(b)), h("span", {}, a))))),
     h("div", { class: "cols" },
       h("div", { class: "card" }, h("h2", {}, "Switches"), h("div", { class: "grid", style: "grid-template-columns:1fr" }, swRow("Public launch", sw.public_launch, true), swRow("AI kill switch", sw.ai_kill, false), swRow("Vault lockdown", sw.vault_lockdown, false))),
@@ -302,9 +303,9 @@ VIEW_FN.vault = async (view) => {
   const can = (p) => STATE.me.perms.includes(p);
   const list = h("div");
   const q = I({ placeholder: "Full email, last 4 of SSN, or account id", "aria-label": "Search the vault" });
-  const search = async () => { clear(list).append(skel()); const r = await api("/vault?q=" + encodeURIComponent(q.value.trim())); drawRecords(list, r.records); };
+  const search = async () => { put(clear(list), skel()); const r = await api("/vault?q=" + encodeURIComponent(q.value.trim())); drawRecords(list, r.records); };
   q.addEventListener("keydown", (e) => { if (e.key === "Enter") search().catch((x) => toast(x.message, true)); });
-  clear(view).append(h("div", { class: "card" }, h("h2", {}, "Secure account vault"),
+  put(clear(view), h("div", { class: "card" }, h("h2", {}, "Secure account vault"),
     h("p", { class: "mute" }, "Masked by default. Full values need a reason, a fresh passkey check and disappear after 30 seconds. Every look is written to the audit ledger."),
     h("div", { class: "row" }, h("div", { class: "spacer" }, q), B("Search", search, "primary"), can("vault.export") && B("Masked CSV", () => download("/vault/export.csv", "xv-vault-masked.csv"))), h("div", { style: "height:12px" }), list));
   await search();
@@ -314,7 +315,7 @@ VIEW_FN.vault = async (view) => {
   if (can("vault.keys")) view.append(await keysCard());
 };
 function drawRecords(el, recs) {
-  clear(el).append(table(["Account", "Name", "Email", "SSN", "DOB", "Address", ""], recs.map((r) => h("tr", {},
+  put(clear(el), table(["Account", "Name", "Email", "SSN", "DOB", "Address", ""], recs.map((r) => h("tr", {},
     h("td", { class: "mono" }, r.account_id.slice(0, 13) + "…", r.status !== "active" ? h("div", { class: "bad" }, r.status) : null),
     h("td", {}, r.full_name), h("td", {}, r.email), h("td", { class: "mono" }, r.ssn), h("td", { class: "mono" }, r.date_of_birth), h("td", {}, r.street_address, h("div", { class: "mute" }, r.city_state_zip)),
     h("td", {}, r.status === "active" ? B("Open", async () => openRecord(r), "small") : null))), "No records match."));
@@ -369,7 +370,7 @@ function revealFlow(accountId, f) {
         box.addEventListener("copy", (e) => { e.preventDefault(); toast("Copying vault values is turned off.", true); });
         box.addEventListener("contextmenu", (e) => e.preventDefault());
         const ring = h("div", { class: "ring", "data-t": left, style: "--p:100" });
-        clear(out).append(h("div", { class: "row" }, h("div", { class: "spacer" }, box), ring));
+        put(clear(out), h("div", { class: "row" }, h("div", { class: "spacer" }, box), ring));
         const t = setInterval(() => {
           left--; ring.setAttribute("data-t", Math.max(left, 0)); ring.style.setProperty("--p", Math.max(0, left / r.expires_in * 100));
           if (left <= 0) { clearInterval(t); box.textContent = "••••••••"; box.classList.add("blur"); setTimeout(close, 800); }
@@ -440,11 +441,11 @@ VIEW_FN.security = async (view) => {
   const [audit, anom] = await Promise.all([api("/audit"), api("/anomalies")]);
   const filter = h("select", { class: "i" }, h("option", { value: "" }, "All actions"), ["LOGIN", "LOGIN_FAILED", "STEP_UP", "REVEAL", "REVEAL_DENIED", "CREATE", "UPDATE", "DELETE", "EXPORT", "EXPORT_REQUESTED", "EXPORT_APPROVED", "AI_KILL_ON", "VAULT_LOCK_ON", "PUBLIC_LAUNCH_ON", "SETTING_CHANGED", "SOCIAL_POSTED"].map((a) => h("option", {}, a)));
   const tl = h("div");
-  const drawAudit = (rows) => clear(tl).append(table(["When", "Who", "Action", "Target", "Reason", "Hash"], rows.map((r) => h("tr", {}, h("td", {}, fmtTime(r.at), h("div", { class: "mono mute" }, "#" + r.seq)), h("td", {}, r.actor, h("div", { class: "mute" }, r.actor_role || "")),
+  const drawAudit = (rows) => put(clear(tl), table(["When", "Who", "Action", "Target", "Reason", "Hash"], rows.map((r) => h("tr", {}, h("td", {}, fmtTime(r.at), h("div", { class: "mono mute" }, "#" + r.seq)), h("td", {}, r.actor, h("div", { class: "mute" }, r.actor_role || "")),
     h("td", { class: /FAILED|DENIED|DELETE|KILL|LOCK/.test(r.action) ? "bad" : r.action === "REVEAL" ? "warn" : "" }, r.action), h("td", { class: "mono" }, [r.target, r.field].filter(Boolean).join(" · ") || "—"), h("td", {}, r.reason || ""), h("td", { class: "mono mute" }, r.hash.slice(0, 10))))));
   filter.onchange = async () => drawAudit((await api("/audit?action=" + encodeURIComponent(filter.value))).rows);
   const verifyOut = h("span", { class: "mute" });
-  clear(view).append(
+  put(clear(view), 
     h("div", { class: "card" }, h("h2", {}, "Alerts"), anom.alerts.length ? anom.alerts.map((a) => h("p", { class: a.level === "high" ? "bad" : "warn" }, "⚠ " + a.text)) : h("p", { class: "ok" }, "Quiet. No alerts in the last hour.")),
     can("security.manage") ? await switchesCard() : null,
     h("div", { class: "card" }, h("h2", {}, "Immutable audit ledger"),
@@ -486,7 +487,7 @@ VIEW_FN.launch = async (view) => {
   const wlUrl = I({ value: r.links.waitlist_url || "", placeholder: "https://…/pages/cinematiq-vip" }), store = I({ value: r.links.store_url || "", placeholder: "https://play.google.com/store/apps/details?id=…" });
   const msg = (label, text) => h("div", { class: "switch", style: "margin:8px 0" }, h("div", { class: "t" }, h("b", {}, label), h("span", {}, text)), B("Copy", async () => { await navigator.clipboard.writeText(text); toast("Copied."); }, "small"));
   const email = I({ type: "email", placeholder: "fan@example.com" }), name = I({ placeholder: "Name (optional)" });
-  clear(view).append(
+  put(clear(view), 
     h("div", { class: "card" }, h("h2", {}, "Dec 31 drop"), goLive),
     h("div", { class: "cols" },
       h("div", { class: "card" }, h("h2", {}, `Checklist · ${done}/${r.checklist.length}`), r.checklist.map((i) => h("label", { class: "switch", style: "margin:6px 0;cursor:pointer" },
@@ -526,7 +527,7 @@ VIEW_FN.partner = async (view) => {
   const L = { partner: "Partner", stage: "Stage", contact: "Contact", channel: "Where to reach them", term_months: "Term (months)", offer: "What XV offers", ask: "What XV asks for", revenue_split: "Revenue split", tools: "Tools requested", notes: "Notes", next_step: "Next step", next_date: "Next step date" };
   const pitch = () => [`Partnership proposal from XV Industries LLC`, ``, `Offer: ${f.offer.value}`, `Request: ${f.ask.value}`, f.revenue_split.value ? `Revenue split: ${f.revenue_split.value}` : null, `Term: ${f.term_months.value} months`,
     f.tools.value.trim() ? `Tools we'd like to use: ${f.tools.value.trim().split(/\n+/).join(", ")}` : null, ``, `Reply to: ${r.inbox || "(set COMPANY_EMAIL in the Worker variables)"}`].filter((x) => x !== null).join("\n");
-  clear(view).append(
+  put(clear(view), 
     h("div", { class: "card" }, h("h2", {}, "Anthropic 36-month partnership"), h("p", { class: "mute" }, "Track the deal, export a non-binding term sheet for legal review, and copy a clean pitch. Inbox: ", r.inbox || "set COMPANY_EMAIL in the Worker variables"),
       h("div", { class: "cols" }, Object.entries(f).map(([k, el]) => h("div", {}, field(L[k], el)))), h("div", { style: "height:12px" }),
       h("div", { class: "row" }, B("Save deal", async () => {
@@ -546,18 +547,18 @@ VIEW_FN.ops = async (view) => {
   const picked = new Set(av.stock.map((a) => a.id));
   const avq = I({ placeholder: "Search HeyGen avatars" });
   const avList = h("div", { class: "grid" });
-  const drawAv = () => clear(avList).append((av.heygen || []).filter((a) => !a.marc && (!avq.value || a.name.toLowerCase().includes(avq.value.toLowerCase()))).slice(0, 90).map((a) =>
+  const drawAv = () => put(clear(avList), (av.heygen || []).filter((a) => !a.marc && (!avq.value || a.name.toLowerCase().includes(avq.value.toLowerCase()))).slice(0, 90).map((a) =>
     h("label", { class: "tile", style: "cursor:pointer" }, h("input", { type: "checkbox", checked: picked.has(a.id), onchange: (e) => e.target.checked ? picked.add(a.id) : picked.delete(a.id) }), " ", a.name,
       safeUrl(a.preview) ? h("img", { src: safeUrl(a.preview), alt: "", loading: "lazy", style: "width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;margin-top:6px" }) : null)));
   avq.oninput = drawAv;
   const rt = I({ placeholder: "Title" }), rs = h("textarea", { class: "i", placeholder: "Script" });
   const sv = I({ placeholder: "https://…mp4" }), sc = h("textarea", { class: "i", placeholder: "Caption" }), sacc = h("div", { class: "row" }), swhen = I({ type: "datetime-local" });
-  clear(view).append(
+  put(clear(view), 
     h("div", { class: "card" }, h("h2", {}, "Provider keys"), h("p", { class: "mute" }, "Keys live only in Cloudflare Worker secrets. Add them at Cloudflare → xv-cinematiq-api → Settings → Variables and Secrets (type Secret)."),
       table(["Service", "Secret name", "Saved", "Where to get it"], k.keys.map((x) => h("tr", {}, h("td", {}, x.label), h("td", { class: "mono" }, x.name), h("td", { class: x.set ? "ok" : "bad" }, x.set ? "✓" : "✗"), h("td", { class: "mute" }, x.where)))),
       h("div", { style: "height:10px" }), h("div", { class: "row" }, B("Test keys live", async () => {
         const r = await api("/ops/keys/check", { method: "POST", json: {} });
-        clear(keyResults).append(Object.entries(r).map(([n, v]) => h("p", { class: v.ok ? "ok" : "bad" }, `${n}: ${v.ok ? "working" : v.error}`)));
+        put(clear(keyResults), Object.entries(r).map(([n, v]) => h("p", { class: v.ok ? "ok" : "bad" }, `${n}: ${v.ok ? "working" : v.error}`)));
       }, "primary"), B("Test Lil XV", async () => { const r = await api("/ops/ai/check", { method: "POST", json: {} }); keyResults.append(h("p", { class: r.ok ? "ok" : "bad" }, "Claude: " + (r.ok ? "working" : r.error))); }), h("span", { class: "mute" }, "Renders: " + k.render_path)), keyResults),
     h("div", { class: "card" }, h("h2", {}, "Mi$ta1500 playlist"),
       table(["#", "Song", "Listen", ""], music.tracks.map((t, i) => h("tr", {}, h("td", {}, i + 1), h("td", {}, t.title, h("div", { class: "mute" }, t.enabled ? "On" : "Off")),
@@ -585,12 +586,45 @@ VIEW_FN.ops = async (view) => {
       }, "primary")),
     h("div", { class: "card" }, h("h2", {}, "Installs"), table(["Installed", "Install id", "Tier", "Renders", "Lil XV"], devs.devices.slice(0, 100).map((d) => h("tr", {}, h("td", {}, fmtTime(d.created_at)), h("td", { class: "mono" }, d.id), h("td", {}, d.tier), h("td", {}, d.renders), h("td", {}, d.lil_xv))))));
   drawAv();
-  api("/ops/social/accounts").then((a) => clear(sacc).append(a.accounts.length ? a.accounts.map((x) => h("label", { class: "chip" }, h("input", { type: "checkbox", value: x.id }), ` ${x.platform} · ${x.name}`)) : h("span", { class: "mute" }, "No accounts."))).catch((e) => clear(sacc).append(h("span", { class: "warn" }, e.message)));
+  api("/ops/social/accounts").then((a) => put(clear(sacc), a.accounts.length ? a.accounts.map((x) => h("label", { class: "chip" }, h("input", { type: "checkbox", value: x.id }), ` ${x.platform} · ${x.name}`)) : h("span", { class: "mute" }, "No accounts."))).catch((e) => put(clear(sacc), h("span", { class: "warn" }, e.message)));
+};
+
+// ---------- Enterprise workspaces ----------
+VIEW_FN.enterprise = async (view) => {
+  const r = await api("/enterprise/workspaces");
+  const T = r.tiers;
+  const money = (v) => v == null ? "Custom" : v === 0 ? "Included" : "$" + Number(v).toLocaleString("en-US");
+  const name = I({ placeholder: "Company or team name" }), owner = I({ type: "email", placeholder: "owner@company.com" }), seats = I({ type: "number", min: 500, placeholder: "500" });
+  const tier = h("select", { class: "i" }, Object.entries(T).map(([k, t]) => h("option", { value: k }, `${t.label} · ${t.seats}${t.custom ? "+" : ""} seats · ${money(t.monthly_usd)}${t.monthly_usd ? "/mo" : ""}`)));
+  const billing = h("select", { class: "i" }, h("option", { value: "monthly" }, "Monthly"), h("option", { value: "yearly" }, "Yearly (2 months free)"), h("option", { value: "partner" }, "Partner (no charge)"));
+  const linkOut = h("div");
+  const create = async (body) => {
+    const out = await api("/enterprise/workspaces", { method: "POST", json: body });
+    await navigator.clipboard.writeText(out.owner_invite_link).catch(() => {});
+    put(clear(linkOut), h("div", { class: "switch", style: "margin-top:12px" }, h("div", { class: "t" }, h("b", {}, "Owner invite link (copied)"), h("span", { class: "mono", style: "word-break:break-all" }, out.owner_invite_link),
+      h("span", {}, `Send it privately to the owner. It works once and expires in ${out.expires_days} days.`))));
+    toast("Workspace created.");
+  };
+  put(clear(view), 
+    h("div", { class: "card" }, h("h2", {}, "Enterprise tiers"), table(["Tier", "Seats", "Monthly", "Yearly", "Lil XV credits / mo", "Docs", "Memory history"], Object.values(T).map((t) =>
+      h("tr", {}, h("td", { class: "gold" }, t.label), h("td", {}, t.seats + (t.custom ? "+" : "")), h("td", {}, money(t.monthly_usd)), h("td", {}, money(t.yearly_usd)), h("td", {}, t.ai_credits == null ? "Custom" : (t.ai_credits / 1e6) + "M"), h("td", {}, t.rag_gb + " GB"), h("td", {}, t.cold_days + " days"))))),
+    h("div", { class: "card" }, h("h2", {}, "New workspace"), h("p", { class: "mute" }, "Create it after the customer pays. The owner gets a one-time link to join with a passkey; they invite their own team."),
+      h("div", { class: "cols" }, field("Name", name), field("Owner's email", owner), field("Tier", tier), field("Billing", billing), field("Seats (Ultimate only)", seats)), h("div", { style: "height:10px" }),
+      h("div", { class: "row" }, B("Create workspace", () => create({ name: name.value, owner_email: owner.value, tier: tier.value, billing: billing.value, ...(tier.value === "ULTIMATE" ? { seat_limit: Number(seats.value) } : {}) }), "primary"),
+        B("Prefill Anthropic partner workspace", async () => { name.value = "Anthropic"; tier.value = "STRATEGIC_PARTNER"; billing.value = "partner"; owner.focus(); toast("Add the Anthropic contact's email, then Create."); })), linkOut),
+    h("div", { class: "card" }, h("h2", {}, `Workspaces · ${r.workspaces.length}`), table(["Workspace", "Tier", "Seats", "Lil XV this month", "Status", ""], r.workspaces.map((w) => h("tr", {},
+      h("td", {}, w.name, h("div", { class: "mono mute" }, w.id), w.term_ends_at ? h("div", { class: "mute" }, "Term ends " + fmtTime(w.term_ends_at)) : null),
+      h("td", {}, h("select", { class: "i", onchange: async (e) => { try { await api("/enterprise/workspaces/" + w.id, { method: "PATCH", json: { tier: e.target.value } }); toast("Tier changed."); } catch (x) { toast(x.message, true); go("enterprise"); } } }, Object.entries(T).map(([k, t]) => h("option", { value: k, selected: k === w.tier }, t.label)))),
+      h("td", {}, `${w.seats_used}/${w.seats}`), h("td", {}, w.ai_credits ? Math.round(w.ai_used / w.ai_credits * 100) + "%" : num(w.ai_used)),
+      h("td", { class: w.status === "active" ? "ok" : "bad" }, w.status, w.ai_paused ? h("div", { class: "warn" }, "AI paused") : null),
+      h("td", {}, h("div", { class: "row" }, B(w.ai_paused ? "Resume AI" : "Pause AI", async () => { await api("/enterprise/workspaces/" + w.id, { method: "PATCH", json: { ai_paused: !w.ai_paused } }); go("enterprise"); }, "small"),
+        B(w.status === "active" ? "Suspend" : "Reactivate", async () => { if (!confirm((w.status === "active" ? "Suspend " : "Reactivate ") + w.name + "?")) return; await api("/enterprise/workspaces/" + w.id, { method: "PATCH", json: { status: w.status === "active" ? "suspended" : "active" } }); go("enterprise"); }, "small " + (w.status === "active" ? "danger" : ""))))
+    )), "No workspaces yet.")));
 };
 
 // ---------- Team & passkeys ----------
 VIEW_FN.team = async (view) => {
-  clear(view).append(h("div", { class: "card" }, h("h2", {}, "My passkeys"), h("p", { class: "mute" }, "Add a second passkey (another phone, PC or security key) so losing one device never locks you out."),
+  put(clear(view), h("div", { class: "card" }, h("h2", {}, "My passkeys"), h("p", { class: "mute" }, "Add a second passkey (another phone, PC or security key) so losing one device never locks you out."),
     B("Add another passkey", async () => {
       const o = await api("/auth/passkeys/options", { method: "POST", json: {} });
       const response = await passkeyCreate(o);

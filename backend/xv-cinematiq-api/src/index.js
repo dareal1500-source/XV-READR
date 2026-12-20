@@ -12,6 +12,8 @@ import * as lilxv from "./claude.js";
 import * as admin from "./admin.js";
 import adminHtml from "./admin.html";
 import * as adminApi from "./adminapi.js";
+import * as entApi from "./ent/api.js";
+import enterpriseHtml from "./enterprise.html";
 import { getFlag, publicWaitlist } from "./ops.js";
 import { retentionSweep, VaultError } from "./vault.js";
 import { directRenderReady, directRender, heygenStatus, ProviderError, explain } from "./providers.js";
@@ -348,6 +350,10 @@ export default {
       return new Response(adminHtml, { headers: ADMIN_HEADERS });
     }
     if (pathname.startsWith("/admin/api/")) return adminApi.handle(request, env, ctx, url);
+    if (pathname.startsWith("/enterprise/api/")) return entApi.handle(request, env, ctx, url);
+    if (method === "GET" && (pathname === "/enterprise" || pathname === "/enterprise/" || pathname === "/enterprise/join")) {
+      return new Response(enterpriseHtml, { headers: { ...ADMIN_HEADERS, "permissions-policy": "camera=(), geolocation=(), microphone=(self), publickey-credentials-get=(self), publickey-credentials-create=(self)" } });
+    }
     if (method === "GET" && pathname === "/v1/launch-state") {
       return json({ public_launch: !!(await getFlag(env, "public_launch", false)), launch_date: env.LAUNCH_DATE });
     }
