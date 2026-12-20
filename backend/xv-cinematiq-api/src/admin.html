@@ -603,8 +603,8 @@ VIEW_FN.enterprise = async (view) => {
   const r = await api("/enterprise/workspaces");
   const T = r.tiers;
   const money = (v) => v == null ? "Custom" : v === 0 ? "Included" : "$" + Number(v).toLocaleString("en-US");
-  const name = I({ placeholder: "Company or team name" }), owner = I({ type: "email", placeholder: "owner@company.com" }), seats = I({ type: "number", min: 500, placeholder: "500" });
-  const tier = h("select", { class: "i" }, Object.entries(T).map(([k, t]) => h("option", { value: k }, `${t.label} · ${t.seats}${t.custom ? "+" : ""} seats · ${money(t.monthly_usd)}${t.monthly_usd ? "/mo" : ""}`)));
+  const name = I({ placeholder: "Company or team name" }), owner = I({ type: "email", placeholder: "owner@company.com" }), seats = I({ type: "number", min: 46, placeholder: "Leave empty for unlimited" });
+  const tier = h("select", { class: "i" }, Object.entries(T).map(([k, t]) => h("option", { value: k }, `${t.label} · ${t.seats == null ? "unlimited" : t.seats} seats · ${money(t.monthly_usd)}${t.monthly_usd ? "/mo" : ""}`)));
   const billing = h("select", { class: "i" }, h("option", { value: "monthly" }, "Monthly"), h("option", { value: "yearly" }, "Yearly (2 months free)"), h("option", { value: "partner" }, "Partner (no charge)"));
   const linkOut = h("div");
   const create = async (body) => {
@@ -616,15 +616,15 @@ VIEW_FN.enterprise = async (view) => {
   };
   put(clear(view), 
     h("div", { class: "card" }, h("h2", {}, "Enterprise tiers"), table(["Tier", "Seats", "Monthly", "Yearly", "Lil XV credits / mo", "Docs", "Memory history"], Object.values(T).map((t) =>
-      h("tr", {}, h("td", { class: "gold" }, t.label), h("td", {}, t.seats + (t.custom ? "+" : "")), h("td", {}, money(t.monthly_usd)), h("td", {}, money(t.yearly_usd)), h("td", {}, t.ai_credits == null ? "Custom" : (t.ai_credits / 1e6) + "M"), h("td", {}, t.rag_gb + " GB"), h("td", {}, t.cold_days + " days"))))),
+      h("tr", {}, h("td", { class: "gold" }, t.label), h("td", {}, t.seats == null ? "Unlimited (46+)" : t.seats), h("td", {}, money(t.monthly_usd)), h("td", {}, money(t.yearly_usd)), h("td", {}, t.ai_credits == null ? "Custom" : (t.ai_credits / 1e6) + "M"), h("td", {}, t.rag_gb + " GB"), h("td", {}, t.cold_days + " days"))))),
     h("div", { class: "card" }, h("h2", {}, "New workspace"), h("p", { class: "mute" }, "Create it after the customer pays. The owner gets a one-time link to join with a passkey; they invite their own team."),
-      h("div", { class: "cols" }, field("Name", name), field("Owner's email", owner), field("Tier", tier), field("Billing", billing), field("Seats (Ultimate only)", seats)), h("div", { style: "height:10px" }),
-      h("div", { class: "row" }, B("Create workspace", () => create({ name: name.value, owner_email: owner.value, tier: tier.value, billing: billing.value, ...(tier.value === "ULTIMATE" ? { seat_limit: Number(seats.value) } : {}) }), "primary"),
+      h("div", { class: "cols" }, field("Name", name), field("Owner's email", owner), field("Tier", tier), field("Billing", billing), field("Seat cap (Ultimate only, optional)", seats)), h("div", { style: "height:10px" }),
+      h("div", { class: "row" }, B("Create workspace", () => create({ name: name.value, owner_email: owner.value, tier: tier.value, billing: billing.value, ...(tier.value === "ULTIMATE" && seats.value ? { seat_limit: Number(seats.value) } : {}) }), "primary"),
         B("Prefill Anthropic partner workspace", async () => { name.value = "Anthropic"; tier.value = "STRATEGIC_PARTNER"; billing.value = "partner"; owner.focus(); toast("Add the Anthropic contact's email, then Create."); })), linkOut),
     h("div", { class: "card" }, h("h2", {}, `Workspaces · ${r.workspaces.length}`), table(["Workspace", "Tier", "Seats", "Lil XV this month", "Status", ""], r.workspaces.map((w) => h("tr", {},
       h("td", {}, w.name, h("div", { class: "mono mute" }, w.id), w.term_ends_at ? h("div", { class: "mute" }, "Term ends " + fmtTime(w.term_ends_at)) : null),
       h("td", {}, h("select", { class: "i", onchange: async (e) => { try { await api("/enterprise/workspaces/" + w.id, { method: "PATCH", json: { tier: e.target.value } }); toast("Tier changed."); } catch (x) { toast(x.message, true); go("enterprise"); } } }, Object.entries(T).map(([k, t]) => h("option", { value: k, selected: k === w.tier }, t.label)))),
-      h("td", {}, `${w.seats_used}/${w.seats}`), h("td", {}, w.ai_credits ? Math.round(w.ai_used / w.ai_credits * 100) + "%" : num(w.ai_used)),
+      h("td", {}, `${w.seats_used}/${w.seats == null ? "∞" : w.seats}`), h("td", {}, w.ai_credits ? Math.round(w.ai_used / w.ai_credits * 100) + "%" : num(w.ai_used)),
       h("td", { class: w.status === "active" ? "ok" : "bad" }, w.status, w.ai_paused ? h("div", { class: "warn" }, "AI paused") : null),
       h("td", {}, h("div", { class: "row" }, B(w.ai_paused ? "Resume AI" : "Pause AI", async () => { await api("/enterprise/workspaces/" + w.id, { method: "PATCH", json: { ai_paused: !w.ai_paused } }); go("enterprise"); }, "small"),
         B(w.status === "active" ? "Suspend" : "Reactivate", async () => { if (!confirm((w.status === "active" ? "Suspend " : "Reactivate ") + w.name + "?")) return; await api("/enterprise/workspaces/" + w.id, { method: "PATCH", json: { status: w.status === "active" ? "suspended" : "active" } }); go("enterprise"); }, "small " + (w.status === "active" ? "danger" : ""))))

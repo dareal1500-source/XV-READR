@@ -13,7 +13,8 @@ export const ENT_TIERS = {
   ENT_T1: { label: "Enterprise Tier 1", seats: 15, monthly_usd: 1499, yearly_usd: 1499 * 10, ai_credits: 60 * M, rag_gb: 2, cold_days: 30, webhooks: 5, opus_modes: [] },
   ENT_T2: { label: "Enterprise Tier 2", seats: 30, monthly_usd: 2699, yearly_usd: 2699 * 10, ai_credits: 120 * M, rag_gb: 5, cold_days: 60, webhooks: 15, opus_modes: ["STRATEGY", "CODE"] },
   ENT_T3: { label: "Enterprise Tier 3", seats: 45, monthly_usd: 3599, yearly_usd: 3599 * 10, ai_credits: 180 * M, rag_gb: 10, cold_days: 90, webhooks: 30, opus_modes: ["STRATEGY", "CODE", "COMPLIANCE"] },
-  ULTIMATE: { label: "Ultimate Enterprise", seats: 500, monthly_usd: null, yearly_usd: null, ai_credits: null, rag_gb: 50, cold_days: 365, webhooks: 100, opus_modes: ["CONCIERGE", "STRATEGY", "CODE", "CREATIVE", "COMPLIANCE"], custom: true },
+  // Ultimate (Marc, Dec 20): every team bigger than Tier 3 (46+), unlimited seats, custom pricing.
+  ULTIMATE: { label: "Ultimate Enterprise (Unlimited)", seats: null, min_seats: 46, monthly_usd: null, yearly_usd: null, ai_credits: null, rag_gb: 50, cold_days: 365, webhooks: 100, opus_modes: ["CONCIERGE", "STRATEGY", "CODE", "CREATIVE", "COMPLIANCE"], custom: true },
   STRATEGIC_PARTNER: { label: "Strategic Partner (36-month access)", seats: 100, monthly_usd: 0, yearly_usd: 0, ai_credits: 300 * M, rag_gb: 25, cold_days: 365, webhooks: 50, opus_modes: ["CONCIERGE", "STRATEGY", "CODE", "CREATIVE", "COMPLIANCE"], term_months: 36 },
 };
 
@@ -33,7 +34,7 @@ export function tierOf(ws) {
   const base = ENT_TIERS[ws.tier] ?? ENT_TIERS.ENT_T1;
   return {
     ...base,
-    seats: ws.seat_limit ?? base.seats,
+    seats: ws.seat_limit ?? base.seats, // null = unlimited
     ai_credits: ws.ai_credit_limit ?? base.ai_credits,
   };
 }

@@ -11,7 +11,8 @@ test("approved enterprise prices and seats", () => {
   assert.deepEqual([ENT_TIERS.ENT_T1.seats, ENT_TIERS.ENT_T2.seats, ENT_TIERS.ENT_T3.seats], [15, 30, 45]);
   assert.deepEqual([ENT_TIERS.ENT_T1.monthly_usd, ENT_TIERS.ENT_T2.monthly_usd, ENT_TIERS.ENT_T3.monthly_usd], [1499, 2699, 3599]);
   assert.equal(ENT_TIERS.ENT_T1.yearly_usd, 14990); // 2 months free
-  assert.equal(ENT_TIERS.ULTIMATE.seats, 500);
+  assert.equal(ENT_TIERS.ULTIMATE.seats, null); // unlimited
+  assert.equal(ENT_TIERS.ULTIMATE.min_seats, 46);
   assert.equal(ENT_TIERS.ULTIMATE.monthly_usd, null);
   assert.equal(ENT_TIERS.STRATEGIC_PARTNER.term_months, 36);
   assert.equal(tierOf({ tier: "ULTIMATE", seat_limit: 800 }).seats, 800);
@@ -137,7 +138,10 @@ test("workspace create, chat with sources, usage, snapshot, and tenant isolation
   const env = apiEnv();
   const a = await ent.adminCreateWorkspace(env, { name: "Acme", tier: "ENT_T1", billing: "monthly", owner_email: "boss@acme.com" });
   assert.match(a.owner_invite_link, /\/enterprise\/join#.{20,}/);
-  await assert.rejects(ent.adminCreateWorkspace(env, { name: "Big", tier: "ULTIMATE", owner_email: "x@y.com" }), /500\+/);
+  const big = await ent.adminCreateWorkspace(env, { name: "Big", tier: "ULTIMATE", owner_email: "x@y.com" });
+  const mbig = await member(env, big.workspace_id, "OWNER", "own@big.com");
+  for (let i = 0; i < 60; i++) assert.equal((await call(env, mbig, "POST", "/team", { email: `u${i}@big.com`, role: "CREATOR" })).r.status, 200, "unlimited seats");
+  await assert.rejects(ent.adminCreateWorkspace(env, { name: "T1cap", tier: "ENT_T1", owner_email: "c@y.com", seat_limit: 99 }), /Only Ultimate/);
   const b = await ent.adminCreateWorkspace(env, { name: "Rival", tier: "ENT_T2", billing: "yearly", owner_email: "boss@rival.com" });
   const ma = await member(env, a.workspace_id, "OWNER");
   const mb = await member(env, b.workspace_id, "OWNER", "b@rival.com");

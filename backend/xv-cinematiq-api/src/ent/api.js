@@ -168,7 +168,7 @@ async function route(request, env, ctx, url) {
     if (!b.success) return err("Send an email and a role.", 400);
     if (b.data.role === "OWNER" && me.role !== "OWNER") return err("Only the owner can add another owner.", 403);
     const seats = await env.DB.prepare("SELECT COUNT(*) AS n FROM ent_members WHERE ws_id = ? AND status != 'disabled'").bind(me.ws_id).first();
-    if ((seats?.n ?? 0) >= tier.seats) return err(`All ${tier.seats} seats are used. Upgrade the plan or turn someone off first.`, 409);
+    if (tier.seats != null && (seats?.n ?? 0) >= tier.seats) return err(`All ${tier.seats} seats are used. Upgrade the plan or turn someone off first.`, 409);
     const inv = await eauth.newInvite(env, me.ws_id, b.data.email, b.data.role);
     await eauth.entAudit(env, me.ws_id, me.id, "MEMBER_INVITED", `${maskEmail(b.data.email)} as ${b.data.role}`);
     return json({ invite_link: inv.link, expires_days: eauth.INVITE_DAYS });
@@ -454,7 +454,7 @@ export async function adminCreateWorkspace(env, body) {
   const v = wsSchema.safeParse(body);
   if (!v.success) throw Object.assign(new Error(v.error.issues[0]?.message ?? "Check the workspace fields."), { status: 400 });
   const d = v.data;
-  if (d.tier === "ULTIMATE" && (!d.seat_limit || d.seat_limit < 500)) throw Object.assign(new Error("Ultimate Enterprise is for 500+ seats: set the seat count."), { status: 400 });
+  if (d.tier !== "ULTIMATE" && d.seat_limit != null) throw Object.assign(new Error("Only Ultimate can have a custom seat cap."), { status: 400 });
   const wsId = id("ws");
   const now = Date.now();
   const tierDef = ENT_TIERS[d.tier];

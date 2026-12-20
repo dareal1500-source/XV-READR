@@ -158,7 +158,7 @@ function drawTop() {
   const L = S.me.limits;
   const pct = L.ai_credits ? Math.min(100, Math.round(L.ai_used / L.ai_credits * 100)) : 0;
   put(clear($("top")), h("h1", {}, (VIEWS.find((v) => v[0] === S.view) || [])[2]), h("span", { class: "chip" }, S.me.workspace.tier_label),
-    h("span", { class: "chip" }, `Lil XV ${L.ai_credits ? pct + "% used" : "custom allowance"}`), h("span", { class: "chip" }, `${L.seats_used}/${L.seats} seats`), h("span", { class: "chip mono" }, S.me.member.role),
+    h("span", { class: "chip" }, `Lil XV ${L.ai_credits ? pct + "% used" : "custom allowance"}`), h("span", { class: "chip" }, `${L.seats_used}/${L.seats == null ? "unlimited" : L.seats} seats`), h("span", { class: "chip mono" }, S.me.member.role),
     B("Sign out", async () => { await api("/logout", { method: "POST", json: {} }); signIn("Signed out."); }, "small"));
 }
 function go(v) {
@@ -294,7 +294,7 @@ V.team = async (view) => {
   const r = await api("/team");
   const email = I({ type: "email", placeholder: "teammate@company.com" });
   const role = h("select", { class: "i" }, r.roles.filter((x) => x !== "OWNER" || S.me.member.role === "OWNER").map((x) => h("option", { value: x, selected: x === "CREATOR" }, x)));
-  put(clear(view), h("div", { class: "card" }, h("h2", {}, `Team · ${S.me.limits.seats_used}/${S.me.limits.seats} seats`),
+  put(clear(view), h("div", { class: "card" }, h("h2", {}, `Team · ${S.me.limits.seats_used}/${S.me.limits.seats == null ? "unlimited" : S.me.limits.seats} seats`),
     table(["Member", "Role", "Status", "Last sign-in", ""], r.members.map((m) => h("tr", {}, h("td", {}, m.email), h("td", {}, can("team.manage") && m.id !== S.me.member.id ? h("select", { class: "i", onchange: async (e) => { try { await api("/team/" + m.id, { method: "PATCH", json: { role: e.target.value } }); toast("Role changed."); } catch (x) { toast(x.message, true); go("team"); } } }, r.roles.map((x) => h("option", { value: x, selected: x === m.role }, x))) : m.role),
       h("td", { class: m.status === "active" ? "ok" : m.status === "invited" ? "warn" : "bad" }, m.status), h("td", {}, when(m.last_login_at)),
       h("td", {}, can("team.manage") && m.id !== S.me.member.id && m.status !== "disabled" ? B("Turn off", async () => { if (!confirm("Turn off this member's access?")) return; await api("/team/" + m.id, { method: "PATCH", json: { status: "disabled" } }); go("team"); }, "small danger") : null))))),
@@ -327,7 +327,7 @@ V.settings = async (view) => {
   const L = S.me.limits;
   put(clear(view), 
     h("div", { class: "card" }, h("h2", {}, "Plan"), h("div", { class: "grid" }, h("div", { class: "tile" }, h("b", { class: "gold" }, S.me.workspace.tier_label), h("span", {}, S.me.workspace.billing)),
-      h("div", { class: "tile" }, h("b", {}, L.seats), h("span", {}, "Seats")), h("div", { class: "tile" }, h("b", {}, num(L.ai_credits)), h("span", {}, "Lil XV credits / month")),
+      h("div", { class: "tile" }, h("b", {}, L.seats == null ? "Unlimited" : L.seats), h("span", {}, "Seats")), h("div", { class: "tile" }, h("b", {}, num(L.ai_credits)), h("span", {}, "Lil XV credits / month")),
       h("div", { class: "tile" }, h("b", {}, L.rag_gb + " GB"), h("span", {}, "Document space")), h("div", { class: "tile" }, h("b", {}, L.cold_days + " d"), h("span", {}, "Memory history")), h("div", { class: "tile" }, h("b", {}, L.webhooks), h("span", {}, "Automations")))),
     h("div", { class: "card" }, h("h2", {}, "Branding"), h("label", { class: "f" }, wl, " White-label (show your name instead of XV's)"), field("Display name", dn), field("Accent color", accent), h("div", { style: "height:10px" }),
       B("Save branding", async () => { await api("/settings", { method: "PUT", json: { white_label: wl.checked, accent: accent.value, display_name: dn.value } }); toast("Saved."); S.me = await api("/me"); boot(); }, "primary")),
