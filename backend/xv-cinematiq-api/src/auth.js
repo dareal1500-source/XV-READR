@@ -257,6 +257,42 @@ export async function passkeyLogin(request, env, body, verify = verifyAuthentica
   return startSession(request, env, pending.email);
 }
 
+/**
+ * POST /admin/api/auth/passkey/options: passkey-only sign-in, step 1.
+ * Asks the device for any XV passkey it holds (no email or key needed first).
+ */
+export async function passkeyDirectOptions(request, env) {
+  const ip = await ipHash(request);
+  if (await tooManyFailures(env, ip)) return deny(429, "Too many failed tries. Wait 15 minutes.");
+  await seedOwner(env);
+  const id = randomToken(24);
+  const options = await generateAuthenticationOptions({ rpID: rpId(env), userVerification: "required" });
+  await env.DB.prepare("INSERT INTO admin_challenges (id, email, kind, challenge, expires_at) VALUES (?, '', 'passkey_direct', ?, ?)")
+    .bind(await sha256Hex(id), options.challenge, Date.now() + PENDING_MS).run();
+  return new Response(JSON.stringify({ options }), {
+    headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": cookie(PENDING_COOKIE, id, PENDING_MS / 1000) },
+  });
+}
+
+/** POST /admin/api/auth/passkey/direct: passkey-only sign-in, step 2. The passkey says who you are. */
+export async function passkeyDirectLogin(request, env, body, verify = verifyAuthenticationResponse) {
+  const ip = await ipHash(request);
+  const ua = request.headers.get("user-agent");
+  const pending = await takePending(request, env, "passkey_direct");
+  if (!pending) return deny(401, "Sign-in timed out. Start again.");
+  const fail = async (detail, msg) => {
+    await noteAttempt(env, ip, false);
+    await appendAudit(env, { actor: "unknown", action: "LOGIN_FAILED", ip_hash: ip, ua, detail });
+    return deny(401, msg);
+  };
+  const pk = await env.DB.prepare("SELECT email FROM admin_passkeys WHERE id = ?").bind(String(body?.response?.id ?? "")).first();
+  if (!pk) return fail("unknown passkey", "That passkey isn't registered here. Use your owner key once, then add this passkey.");
+  const user = await env.DB.prepare("SELECT status FROM admin_users WHERE email = ?").bind(pk.email).first();
+  if (!user || user.status !== "active") return fail("not an active admin", "This account isn't an admin here.");
+  if (!(await checkAssertion(env, pk.email, body?.response, pending.challenge, verify))) return fail("passkey check failed", "The passkey check failed. Try again.");
+  return startSession(request, env, pk.email);
+}
+
 async function safeVerifyRegistration(env, response, challenge, verify = verifyRegistrationResponse) {
   try {
     const v = await verify({

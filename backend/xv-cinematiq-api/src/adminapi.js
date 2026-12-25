@@ -50,6 +50,8 @@ async function route(request, env, ctx, url) {
   if (m === "POST" && path === "/auth/start") return auth.authStart(request, env, await body(request));
   if (m === "POST" && path === "/auth/passkey/register") return auth.passkeyRegister(request, env, await body(request));
   if (m === "POST" && path === "/auth/passkey/login") return auth.passkeyLogin(request, env, await body(request));
+  if (m === "POST" && path === "/auth/passkey/options") return auth.passkeyDirectOptions(request, env);
+  if (m === "POST" && path === "/auth/passkey/direct") return auth.passkeyDirectLogin(request, env, await body(request));
   if (m === "POST" && path === "/auth/devicelink/start") return auth.deviceLinkStart(request, env, await body(request));
   if (m === "POST" && path === "/auth/devicelink/finish") return auth.deviceLinkFinish(request, env, await body(request));
 

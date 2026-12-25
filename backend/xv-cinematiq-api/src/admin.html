@@ -205,7 +205,7 @@ async function showLogin(msg) {
   const stepBar = h("div", { class: "steps", "aria-hidden": "true" }, h("i", { class: "on" }), h("i", {}));
   const box = h("div");
   const card = h("div", { class: "card" }, h("div", { class: "brand", style: "padding:0 0 14px" }, h("div", { class: "crest" }, "XV"), h("div", {}, h("b", {}, "COMMAND CENTER"), h("small", {}, "XV INDUSTRIES LLC"))),
-    h("h1", {}, "Owner sign-in"), h("p", { class: "mute" }, "Two steps: who you are, then your passkey (Face ID, fingerprint, Windows Hello or a security key)."), stepBar, box, err);
+    h("h1", {}, "Owner sign-in"), h("p", { class: "mute" }, "Sign in with your passkey: Face ID, fingerprint, Windows Hello or a security key."), stepBar, box, err);
   root.append(h("div", { class: "login" }, card));
   const next = async (r) => {
     stepBar.lastChild.className = "on";
@@ -243,9 +243,20 @@ async function showLogin(msg) {
     s.onload = () => { google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: window.onGoogle, ux_mode: "popup" }); google.accounts.id.renderButton(slot, { theme: "filled_black", size: "large", shape: "pill", text: "signin_with", width: 320 }); };
     document.head.append(s);
   } else if (cfg.owner_set) {
+    const keyBox = h("div", { hidden: true });
     const key = I({ type: "password", autocomplete: "current-password" });
-    box.append(field("Owner key (only until Google sign-in is set up)", key), h("div", { style: "height:12px" }),
+    keyBox.append(field("Owner key (backup)", key), h("div", { style: "height:12px" }),
       B("Continue", async () => { next(await api("/auth/start", { method: "POST", json: { method: "owner_key", key: key.value } })); }, "primary", { style: "width:100%" }));
+    box.append(
+      B("Sign in with passkey", async () => {
+        const r = await api("/auth/passkey/options", { method: "POST", json: {} });
+        const response = await passkeyGet(r.options);
+        await api("/auth/passkey/direct", { method: "POST", json: { response } });
+        boot();
+      }, "primary", { style: "width:100%" }),
+      h("p", { class: "mute", style: "font-size:13px;margin-top:14px" }, "New device, or no passkey on this one? Use your owner key once, then add a passkey or link this device with a code from your phone."),
+      B("Use owner key instead", () => { keyBox.hidden = false; key.focus(); }, "", { style: "width:100%" }),
+      h("div", { style: "height:10px" }), keyBox);
   } else {
     box.append(h("p", { class: "warn" }, "Add OWNER_EMAIL in the Worker's Variables first (Cloudflare → xv-cinematiq-api → Settings → Variables and Secrets)."));
   }
