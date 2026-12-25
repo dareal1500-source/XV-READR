@@ -648,7 +648,8 @@ VIEW_FN.adpartners = async (view) => {
 
 // ---------- Operations ----------
 VIEW_FN.ops = async (view) => {
-  const [k, music, av, rend, devs] = await Promise.all([api("/ops/keys"), api("/ops/music"), api("/ops/avatars"), api("/ops/renders"), api("/ops/devices")]);
+  const [k, music, av, rend, devs, yt] = await Promise.all([api("/ops/keys"), api("/ops/music"), api("/ops/avatars"), api("/ops/renders"), api("/ops/devices"), api("/ops/music/youtube")]);
+  const ytPicked = new Set(yt.picked), ytLink = I({ placeholder: "https://youtu.be/…  (any video from either channel)" });
   const keyResults = h("div");
   const spotifyIn = I({ value: music.spotify_url || "", placeholder: "https://open.spotify.com/…" });
   const mTitle = I({ placeholder: "Mi$ta1500 — Walk Alone" }), mFile = h("input", { class: "i", type: "file", accept: ".mp3,.m4a,audio/mpeg,audio/mp4" });
@@ -679,6 +680,15 @@ VIEW_FN.ops = async (view) => {
           B("Delete", async () => { if (!confirm("Delete this song?")) return; await api(`/ops/music/${t.id}`, { method: "DELETE" }); go("ops"); }, "small danger"))))), "No songs yet. Upload one below."),
       h("div", { class: "cols" }, h("div", {}, field("Song title", mTitle)), h("div", {}, field("MP3 or M4A (24 MB max)", mFile))), h("div", { style: "height:10px" }),
       B("Upload song", async () => { const file = mFile.files[0]; if (!file || !mTitle.value.trim()) throw new Error("Title and file, please."); await api("/ops/music/upload?title=" + encodeURIComponent(mTitle.value.trim()), { method: "POST", body: file, headers: { "content-type": file.type || "application/octet-stream" } }); toast("Song added."); go("ops"); }, "primary")),
+    h("div", { class: "card" }, h("h2", {}, "YouTube music videos"),
+      h("p", { class: "mute" }, "Tick the videos the app links to with Watch on YouTube. Add any video from @MISTA1500 or @MISTA1500XV by pasting its link."),
+      table(["Use", "Video", "Channel"], yt.candidates.map((v) => h("tr", {},
+        h("td", {}, h("input", { type: "checkbox", checked: ytPicked.has(v.id), style: "width:20px;height:20px", onchange: (e) => { if (e.target.checked) ytPicked.add(v.id); else ytPicked.delete(v.id); } })),
+        h("td", {}, h("a", { href: "https://www.youtube.com/watch?v=" + v.id, target: "_blank", rel: "noopener noreferrer", class: "gold" }, v.title)),
+        h("td", { class: "mute" }, v.channel || ""))), "No videos yet. Paste a link below."),
+      h("div", { style: "height:10px" }),
+      h("div", { class: "row" }, B("Save picks", async () => { await api("/ops/music/youtube", { method: "PUT", json: { picked: [...ytPicked] } }); toast(`${ytPicked.size} video(s) saved for the app.`); go("ops"); }, "primary"),
+        h("div", { class: "spacer" }, ytLink), B("Add video", async () => { await api("/ops/music/youtube", { method: "POST", json: { url: ytLink.value } }); toast("Video added. Tick it, then Save picks."); go("ops"); }, "small"))),
     h("div", { class: "card" }, h("h2", {}, "Customer presenters"), h("p", { class: "mute" }, "Your own avatars are blocked here. Picked: ", av.stock.map((a) => a.name).join(", ") || "none"),
       av.heygen_error ? h("p", { class: "warn" }, av.heygen_error) : null, h("div", { class: "row" }, h("div", { class: "spacer" }, avq), B("Save picks", async () => {
         const all = new Map([...av.stock, ...(av.heygen || [])].map((a) => [a.id, a]));

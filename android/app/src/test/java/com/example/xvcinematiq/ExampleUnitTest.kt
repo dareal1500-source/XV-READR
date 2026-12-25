@@ -262,6 +262,12 @@ class ExampleUnitTest {
         assertNull(com.example.xvcinematiq.net.CinematiqApi.parseSpotify(org.json.JSONObject("{}")))
     }
 
+    @Test fun youtubePicksBecomeWatchLinks() {
+        val o = org.json.JSONObject("""{"youtube":[{"id":"jj1rlJXxNTM","title":"FREEDOM"},{"id":"bad id"},{"title":"no id"}]}""")
+        assertEquals(listOf("https://www.youtube.com/watch?v=jj1rlJXxNTM"), com.example.xvcinematiq.net.CinematiqApi.parseYoutube(o))
+        assertTrue(com.example.xvcinematiq.net.CinematiqApi.parseYoutube(org.json.JSONObject("{}")).isEmpty())
+    }
+
     @Test fun appShipsNoBuiltInPresenters() {
         // Customer presenters come from the server; Marc's own avatars are never built in.
         assertTrue(com.example.xvcinematiq.net.RenderCatalog.AVATARS.isEmpty())

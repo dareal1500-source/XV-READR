@@ -526,6 +526,9 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
     /** "Listen on Spotify": real Spotify streams only count when people play there. */
     val spotifyUrl: StateFlow<String?> = _spotifyUrl
     private var reportedTrackUrl: String? = null
+    private val _youtube = MutableStateFlow<List<String>>(emptyList())
+    /** "Watch on YouTube": the music videos the owner picked in the console. */
+    val youtube: StateFlow<List<String>> = _youtube
 
     /** Counts a song once when it starts (not again when it resumes after the app comes back). */
     private fun reportPlayOnce() {
@@ -571,6 +574,7 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
                 failedInARow = 0
                 _playlist.value = r.value.tracks
                 _spotifyUrl.value = r.value.spotifyUrl
+                _youtube.value = r.value.youtube
                 if (r.value.tracks.isEmpty()) audio.pause(AudioPhase.NO_TRACKS)
             }
             is ApiResult.Err -> if (_playlist.value.isEmpty()) _audioPhase.value = AudioPhase.ERROR

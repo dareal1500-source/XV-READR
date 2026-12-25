@@ -38,7 +38,7 @@ data class AdReview(
     val pkg: String, val status: String, val impressionsServed: Long, val impressionsBought: Long, val clicks: Long,
 )
 
-data class MusicFeed(val tracks: List<MusicTrack>, val spotifyUrl: String?)
+data class MusicFeed(val tracks: List<MusicTrack>, val spotifyUrl: String?, val youtube: List<String> = emptyList())
 data class DeviceRegistration(val deviceId: String, val token: String, val tier: String)
 
 sealed interface ApiResult<out T> {
@@ -135,7 +135,7 @@ class CinematiqApi(
 
     /** The Mi$ta1500 playlist the owner manages in the admin console. Only https songs are kept. */
     fun music(): ApiResult<MusicFeed> =
-        call(Request.Builder().url("$baseUrl/v1/music").get().build()) { o -> MusicFeed(parseMusic(o), parseSpotify(o)) }
+        call(Request.Builder().url("$baseUrl/v1/music").get().build()) { o -> MusicFeed(parseMusic(o), parseSpotify(o), parseYoutube(o)) }
 
     /** Reports that a song started in XV Player (counted in the owner's console). */
     fun reportPlay(token: String, trackId: Long, muted: Boolean): ApiResult<Boolean> =
@@ -187,6 +187,14 @@ class CinematiqApi(
         /** The owner's Spotify link, only when it really is an open.spotify.com link. */
         fun parseSpotify(o: JSONObject): String? =
             o.optString("spotify_url").takeIf { Regex("^https://open\\.spotify\\.com/(artist|playlist|album|track)/[A-Za-z0-9]{22}$").matches(it) }
+
+        /** The YouTube videos the owner picked, as watch links (only real youtube.com video IDs). */
+        fun parseYoutube(o: JSONObject): List<String> {
+            val arr = o.optJSONArray("youtube") ?: return emptyList()
+            val id = Regex("^[A-Za-z0-9_-]{11}$")
+            return (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.optString("id")?.takeIf { id.matches(it) } }
+                .map { "https://www.youtube.com/watch?v=$it" }
+        }
 
         fun parseJob(o: JSONObject) = RenderJob(
             jobId = o.getString("job_id"),

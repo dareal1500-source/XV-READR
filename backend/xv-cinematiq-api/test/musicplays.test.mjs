@@ -39,3 +39,20 @@ test("the Spotify link must be an open.spotify.com link and shows in the public 
   assert.equal(pub.spotify_url, "https://open.spotify.com/playlist/0lSHH4SxCWNpMKqtfZDmLu");
   assert.equal(pub.tracks.length, 1);
 });
+
+test("YouTube picker: links parse, only added videos can be picked, picks show in the public playlist", async () => {
+  const env = testEnv(); seed(env);
+  assert.equal(admin.youtubeId("https://youtu.be/jj1rlJXxNTM?si=x"), "jj1rlJXxNTM");
+  assert.equal(admin.youtubeId("https://www.youtube.com/watch?v=jBRIlwIStdI&t=3"), "jBRIlwIStdI");
+  assert.equal(admin.youtubeId("https://youtube.com/shorts/zM0haTVe3Ws"), "zM0haTVe3Ws");
+  assert.equal(admin.youtubeId("https://evil.com/watch?v=jj1rlJXxNTM"), null);
+  const fakeFetch = async () => new Response(JSON.stringify({ title: "MISTA 1500-FREEDOM", author_name: "MISTA1500" }), { status: 200 });
+  const added = await (await admin.addYoutube(env, { url: "https://youtu.be/jj1rlJXxNTM" }, fakeFetch)).json();
+  assert.equal(added.candidates[0].title, "MISTA 1500-FREEDOM");
+  assert.equal((await admin.saveYoutube(env, { picked: ["zzzzzzzzzzz"] })).status, 400);
+  assert.equal((await admin.saveYoutube(env, { picked: ["jj1rlJXxNTM"] })).status, 200);
+  const pub = await (await admin.publicPlaylist(env)).json();
+  assert.deepEqual(pub.youtube, [{ id: "jj1rlJXxNTM", title: "MISTA 1500-FREEDOM", url: "https://www.youtube.com/watch?v=jj1rlJXxNTM" }]);
+  const gone = async () => new Response("Not Found", { status: 404 });
+  assert.equal((await admin.addYoutube(env, { url: "https://youtu.be/aaaaaaaaaaa" }, gone)).status, 400);
+});

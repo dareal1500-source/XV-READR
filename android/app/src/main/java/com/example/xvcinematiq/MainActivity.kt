@@ -219,9 +219,16 @@ fun StatusPill(vm: XvViewModel, modifier: Modifier = Modifier) {
         }
         val spotify by vm.spotifyUrl.collectAsState()
         val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-        spotify?.let { link ->
-            Text("Listen on Spotify ↗", color = Xv.Gold, fontSize = 12.sp,
-                modifier = Modifier.heightIn(min = 48.dp).clickable { runCatching { uriHandler.openUri(link) } }.padding(vertical = 14.dp).testTag("mista_spotify"))
+        val videos by vm.youtube.collectAsState()
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            spotify?.let { link ->
+                Text("Listen on Spotify ↗", color = Xv.Gold, fontSize = 12.sp,
+                    modifier = Modifier.heightIn(min = 48.dp).clickable { runCatching { uriHandler.openUri(link) } }.padding(vertical = 14.dp).testTag("mista_spotify"))
+            }
+            if (videos.isNotEmpty()) {
+                Text("Watch on YouTube ↗", color = Xv.Gold, fontSize = 12.sp,
+                    modifier = Modifier.heightIn(min = 48.dp).clickable { runCatching { uriHandler.openUri(videos.random()) } }.padding(vertical = 14.dp).testTag("mista_youtube"))
+            }
         }
     }
 }

@@ -55,7 +55,10 @@ const SPOTIFY_RE = /^https:\/\/open\.spotify\.com\/(artist|playlist|album|track)
 export async function publicPlaylist(env) {
   const { results } = await env.DB.prepare("SELECT * FROM music_tracks WHERE enabled = 1 ORDER BY position, id").all();
   const spotify = await getSetting(env, "spotify_url", DEFAULT_SPOTIFY);
-  return new Response(JSON.stringify({ tracks: results.map(trackView), spotify_url: spotify }), {
+  const yt = await getYoutube(env);
+  const byId = new Map(yt.candidates.map((c) => [c.id, c]));
+  const youtube = yt.picked.filter((id) => byId.has(id)).map((id) => ({ id, title: byId.get(id).title, url: `https://www.youtube.com/watch?v=${id}` }));
+  return new Response(JSON.stringify({ tracks: results.map(trackView), spotify_url: spotify, youtube }), {
     headers: { ...JSON_HEADERS, "cache-control": "public, max-age=60" },
   });
 }
@@ -72,6 +75,54 @@ export async function listMusic(env) {
     tracks: results.map((r) => { const st = by.get(r.id) || z; return { ...trackView(r), enabled: !!r.enabled, uploaded: !!r.media_key,
       plays: st.plays, audible: st.audible || 0, muted: st.plays - (st.audible || 0), week: st.week || 0, listeners: st.listeners }; }),
   });
+}
+
+// ---------- YouTube music videos (owner picks which ones the app links to) ----------
+
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+export function youtubeId(url) {
+  const u = String(url ?? "").trim();
+  if (YT_ID.test(u)) return u;
+  const m = u.match(/^https:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/].*)?$/);
+  return m ? m[1] : null;
+}
+
+export async function getYoutube(env) {
+  return { candidates: await getSetting(env, "youtube_candidates", []), picked: await getSetting(env, "youtube_picked", []) };
+}
+
+export async function youtubeData(env) {
+  const y = await getYoutube(env);
+  return json(y);
+}
+
+export async function saveYoutube(env, body) {
+  const ids = Array.isArray(body?.picked) ? body.picked.map(String) : null;
+  if (!ids) return err("Send picked as a list of video IDs.", 400);
+  if (ids.length > 30) return err("Pick at most 30 videos.", 400);
+  const { candidates } = await getYoutube(env);
+  const known = new Set(candidates.map((c) => c.id));
+  if (ids.some((id) => !known.has(id))) return err("Add a video before picking it.", 400);
+  await putSetting(env, "youtube_picked", [...new Set(ids)]);
+  return json(await getYoutube(env));
+}
+
+/** Adds any public YouTube video by link; its title comes from YouTube's public oEmbed. */
+export async function addYoutube(env, body, f = fetch) {
+  const id = youtubeId(body?.url);
+  if (!id) return err("Paste a YouTube video link.", 400);
+  const { candidates } = await getYoutube(env);
+  if (candidates.some((c) => c.id === id)) return json(await getYoutube(env));
+  if (candidates.length >= 200) return err("The list is full (200 videos).", 400);
+  let title = String(body?.title ?? "").trim().slice(0, 120), channel = "";
+  try {
+    const r = await f(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`);
+    if (r.ok) { const o = await r.json(); title = title || String(o.title ?? "").slice(0, 120); channel = String(o.author_name ?? "").slice(0, 60); }
+    else if (r.status === 404 || r.status === 401) return err("That video isn't public on YouTube.", 400);
+  } catch {}
+  candidates.push({ id, title: title || id, channel });
+  await putSetting(env, "youtube_candidates", candidates);
+  return json(await getYoutube(env));
 }
 
 /** Owner sets the Spotify link the app shows ("Listen on Spotify"). */
