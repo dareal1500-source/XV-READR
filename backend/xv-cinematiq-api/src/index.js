@@ -6,7 +6,7 @@ import annexHtml from "./annex.html";
 import advertiseHtml from "./advertise.html";
 import partnersHtml from "./partners.html";
 import { publicSignup } from "./adpartners.js";
-import { AD_PACKAGES, validateAd, checkoutUrl, paymentMatches, pickAd, publicAd, statsView } from "./ads.js";
+import { AD_PACKAGES, openPackages, validateAd, checkoutUrl, paymentMatches, pickAd, publicAd, statsView } from "./ads.js";
 import {
   TIERS, STOCK_VOICES, STOCK_AVATARS, isLaunched, utcDay, validateRender, mapStatus, isFinal, isTier,
 } from "./logic.js";
@@ -384,7 +384,7 @@ export default {
     if (method === "GET" && (pathname === "/advertise" || pathname === "/advertise/thanks")) return new Response(advertiseHtml, { headers: HTML_HEADERS });
     if (method === "GET" && pathname === "/partners") return new Response(partnersHtml, { headers: { ...HTML_HEADERS, "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
     if (pathname === "/v1/partners/signup") return partnerSignupRoute(request, env, method);
-    if (method === "GET" && pathname === "/v1/ads/packages") return json({ packages: Object.fromEntries(Object.entries(AD_PACKAGES).map(([k, p]) => [k, { impressions: p.impressions, price_usd: p.cents / 100 }])) });
+    if (method === "GET" && pathname === "/v1/ads/packages") return json({ packages: openPackages() });
     if (method === "POST" && pathname === "/v1/ads") return createAd(request, env);
     if (method === "POST" && pathname === "/v1/admin/ads/paid") return adPaid(request, env);
     if (method === "POST" && pathname === "/v1/admin/ads/review") return reviewAd(request, env);

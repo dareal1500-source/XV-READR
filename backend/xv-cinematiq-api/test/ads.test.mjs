@@ -36,3 +36,26 @@ test("public ad is always labeled Sponsored and hides the email", () => {
   assert.equal(p.label, "Sponsored");
   assert.equal(p.email, undefined);
 });
+
+test("XV Christmas Sale stays hidden without a Stripe link and closes after Dec 31", async () => {
+  const { packageOpen, openPackages } = await import("../src/ads.js");
+  const good = { advertiser: "Acme", email: "a@acme.com", headline: "Big holiday deal", body: "Shop the best deals in town today.", url: "https://acme.com", package: "CHRISTMAS" };
+  const dec25 = Date.parse("2026-12-25T18:00:00Z"), jan2 = Date.parse("2027-01-02T00:00:00Z");
+  assert.equal(AD_PACKAGES.CHRISTMAS.cents, 49999);
+  assert.equal(AD_PACKAGES.CHRISTMAS.impressions, 150000);
+  const saved = { link: AD_PACKAGES.CHRISTMAS.link, plink: AD_PACKAGES.CHRISTMAS.plink };
+  AD_PACKAGES.CHRISTMAS.link = ""; AD_PACKAGES.CHRISTMAS.plink = "";
+  assert.equal(packageOpen("CHRISTMAS", dec25), false);
+  assert.equal(validateAd(good, dec25).ok, false);
+  assert.equal(paymentMatches("CHRISTMAS", "", 49999), false);
+  AD_PACKAGES.CHRISTMAS.link = "https://buy.stripe.com/test"; AD_PACKAGES.CHRISTMAS.plink = "plink_test";
+  assert.equal(packageOpen("CHRISTMAS", dec25), true);
+  assert.equal(validateAd(good, dec25).ok, true);
+  assert.equal(openPackages(dec25).CHRISTMAS.price_usd, 499.99);
+  assert.equal(packageOpen("CHRISTMAS", jan2), false);
+  assert.match(validateAd(good, jan2).error, /sale has ended/);
+  assert.equal(openPackages(jan2).CHRISTMAS, undefined);
+  assert.equal(paymentMatches("CHRISTMAS", "plink_test", 49999), true);
+  assert.equal(paymentMatches("CHRISTMAS", "plink_test", 4999), false);
+  Object.assign(AD_PACKAGES.CHRISTMAS, saved);
+});

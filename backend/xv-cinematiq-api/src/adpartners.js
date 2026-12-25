@@ -28,7 +28,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 
 /** Blended direct price per 1,000 views across the sponsored packages. */
 export function blendedCpm() {
-  const p = Object.values(AD_PACKAGES);
+  const p = Object.values(AD_PACKAGES).filter((x) => !x.sale);
   const cents = p.reduce((s, x) => s + x.cents, 0);
   const views = p.reduce((s, x) => s + x.impressions, 0);
   return round2((cents / 100) / (views / 1000));

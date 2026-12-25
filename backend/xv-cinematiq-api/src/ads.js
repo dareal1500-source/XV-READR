@@ -5,12 +5,26 @@ export const AD_PACKAGES = {
   STARTER: { impressions: 10000, cents: 4900, link: "https://buy.stripe.com/28EbIVdfu9rBdrncESfAc0k", plink: "plink_1UkrsT9vO4m2xzBgty98OtgB" },
   PRO: { impressions: 50000, cents: 19900, link: "https://buy.stripe.com/fZu14hgrGbzJbjf20efAc0l", plink: "plink_1UkrsU9vO4m2xzBgbr6WkrBH" },
   MAX: { impressions: 250000, cents: 79900, link: "https://buy.stripe.com/eVqcMZ7Va33devr6gufAc0m", plink: "plink_1UkrsU9vO4m2xzBgBiKG9j0I" },
+  // XV Christmas Sale: paid in full, ends Dec 31, 2026 at 11:59 PM Central. Hidden until its Stripe link is filled in.
+  CHRISTMAS: { impressions: 150000, cents: 49999, link: "", plink: "", sale: "XV Christmas Sale", ends: Date.parse("2027-01-01T05:59:59Z") },
 };
+
+/** True when a package can be bought right now: it has a Stripe link and its sale hasn't ended. */
+export function packageOpen(pkg, now = Date.now()) {
+  const p = AD_PACKAGES[pkg];
+  return !!p && !!p.link && !!p.plink && (!p.ends || now <= p.ends);
+}
+
+/** Packages to show buyers right now. */
+export function openPackages(now = Date.now()) {
+  return Object.fromEntries(Object.entries(AD_PACKAGES).filter(([k]) => packageOpen(k, now))
+    .map(([k, p]) => [k, { impressions: p.impressions, price_usd: p.cents / 100, ...(p.sale ? { sale: p.sale, ends_at: new Date(p.ends).toISOString() } : {}) }]));
+}
 
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/;
 
 /** Validates an advertiser's order. Returns { ok, error?, ad? }. */
-export function validateAd(body) {
+export function validateAd(body, now = Date.now()) {
   if (!body || typeof body !== "object") return { ok: false, error: "Send JSON." };
   const clean = (v, max) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, max + 1);
   const advertiser = clean(body.advertiser, 60);
@@ -27,6 +41,7 @@ export function validateAd(body) {
   try { parsed = new URL(url); } catch { return { ok: false, error: "Enter a full link starting with https://" }; }
   if (parsed.protocol !== "https:" || url.length > 300 || !parsed.hostname.includes(".")) return { ok: false, error: "Enter a full link starting with https://" };
   if (!AD_PACKAGES[pkg]) return { ok: false, error: "Pick a package." };
+  if (!packageOpen(pkg, now)) return { ok: false, error: AD_PACKAGES[pkg].sale ? "That sale has ended. Pick another package." : "Pick a package." };
   return { ok: true, ad: { advertiser, email, headline, body: text, url: parsed.toString(), package: pkg } };
 }
 
@@ -39,7 +54,7 @@ export function checkoutUrl(pkg, adId, email) {
 /** True when a Stripe payment matches the ad's package (right link, full amount). */
 export function paymentMatches(pkg, paymentLink, amountTotal) {
   const p = AD_PACKAGES[pkg];
-  return !!p && paymentLink === p.plink && Number(amountTotal) >= p.cents;
+  return !!p && !!p.plink && paymentLink === p.plink && Number(amountTotal) >= p.cents;
 }
 
 /** Picks an ad, weighted by impressions still owed. `r` is a random number in [0, 1). */

@@ -52,6 +52,7 @@
       <label><input type="radio" name="package" value="STARTER" checked><b>$49</b>10,000 impressions</label>
       <label><input type="radio" name="package" value="PRO"><b>$199</b>50,000 impressions</label>
       <label><input type="radio" name="package" value="MAX"><b>$799</b>250,000 impressions</label>
+      <label id="xmas" hidden style="border-color:var(--gold2)"><input type="radio" name="package" value="CHRISTMAS"><span class="tag">XV Christmas Sale</span><b>$499.99</b>150,000 impressions, paid in full<br><span class="muted" id="xmas-end"></span></label>
     </div>
     <h2 style="margin-top:18px">2. Your ad</h2>
     <div class="field"><label for="advertiser">Business name</label><input type="text" id="advertiser" maxlength="60" required></div>
@@ -86,6 +87,12 @@
     $("p-body").textContent = $("body").value || "Your ad text appears here.";
   };
   ["advertiser", "headline", "body"].forEach((id) => $(id).addEventListener("input", sync));
+  fetch("/v1/ads/packages").then((r) => r.json()).then((d) => {
+    const x = d.packages && d.packages.CHRISTMAS;
+    if (!x) return;
+    $("xmas").hidden = false;
+    $("xmas-end").textContent = "Ends " + new Date(x.ends_at).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " CT";
+  }).catch(() => {});
 
   const adId = q.get("ad"), key = q.get("k");
   if (adId && key) {
