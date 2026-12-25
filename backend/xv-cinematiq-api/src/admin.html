@@ -248,7 +248,7 @@ async function showLogin(msg) {
 // ---------- Shell ----------
 const VIEWS = [
   ["command", "◈", "Command", "overview"], ["vault", "⬢", "Identity Vault", "vault.read"], ["security", "⛨", "Security", "audit.read"],
-  ["launch", "✦", "Launch Room", "launch.manage"], ["enterprise", "◇", "Enterprise", "ops.manage"], ["partner", "◆", "Anthropic Desk", "partner.manage"], ["ops", "⚙", "Operations", "ops.manage"],
+  ["launch", "✦", "Launch Room", "launch.manage"], ["enterprise", "◇", "Enterprise", "ops.manage"], ["partner", "◆", "Anthropic Desk", "partner.manage"], ["adpartners", "◉", "Ad Partners & Investors", "partner.manage"], ["ops", "⚙", "Operations", "ops.manage"],
   ["team", "♛", "Team & Passkeys", null],
 ];
 async function boot() {
@@ -546,6 +546,85 @@ VIEW_FN.partner = async (view) => {
       }, "primary"), deal.id ? B("Download term sheet (JSON)", () => download(`/partner/${deal.id}/termsheet`, `term-sheet-${deal.id}.json`)) : null,
         B("Copy pitch text", async () => { await navigator.clipboard.writeText(pitch()); toast("Pitch copied."); }))),
     h("div", { class: "card" }, h("h2", {}, "All deals"), table(["Partner", "Stage", "Next step", "Updated"], r.deals.map((d) => h("tr", {}, h("td", {}, d.partner), h("td", { class: "gold" }, d.stage.replace(/_/g, " ")), h("td", {}, d.next_step || "", d.next_date ? h("div", { class: "mute" }, d.next_date) : null), h("td", {}, fmtTime(d.updated_at)))))));
+};
+
+// ---------- Ad Partners & Investors ----------
+VIEW_FN.adpartners = async (view) => {
+  const r = await api("/adpartners");
+  const m = r.money;
+  const usd = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const copy = async (text, what) => { await navigator.clipboard.writeText(text); toast(what + " copied."); };
+  const tiles = [["Ad money booked", usd(m.revenue_usd), "g"], ["Paid ads", m.paid_ads], ["Live now", m.active_ads, "c"], ["Waiting for your OK", m.awaiting_review],
+    ["Views sold", num(m.views_sold)], ["Views shown", num(m.views_served)], ["Clicks", num(m.clicks)], ["Click rate", m.click_rate + "%"], ["Free users", num(m.free_users), "g"]];
+
+  // Revenue model
+  const inp = (v, step = "1") => I({ type: "number", value: String(v), step, min: "0", inputmode: "decimal" });
+  const f = { users: inp(10000), free_share: inp(85), ads_per_user_day: inp(4, "0.5"), direct_fill: inp(40), direct_cpm: inp(r.blended_cpm, "0.01"),
+    network_fill: inp(70), network_cpm: inp(1.5, "0.01"), growth_pct_month: inp(15), months: inp(12) };
+  const L = { users: "Free + paid users at start", free_share: "Share on the free tier (%)", ads_per_user_day: "Ad views per free user a day", direct_fill: "Slots sold as direct ads (%)",
+    direct_cpm: "Direct price per 1,000 views ($)", network_fill: "Ad networks fill of the rest (%)", network_cpm: "Ad network price per 1,000 views ($)", growth_pct_month: "User growth a month (%)", months: "Months to show" };
+  const out = h("div", {});
+  let summary = "";
+  const run = async () => {
+    const body = {}; for (const k of Object.keys(f)) body[k] = Number(f[k].value);
+    const res = await api("/adpartners/forecast", { method: "POST", json: body });
+    summary = res.summary;
+    put(clear(out),
+      h("div", { class: "grid" }, h("div", { class: "tile g" }, h("b", {}, usd(res.rows[0].total_usd)), h("span", {}, "Month 1")),
+        h("div", { class: "tile c" }, h("b", {}, usd(res.rows[res.rows.length - 1].total_usd)), h("span", {}, "Month " + res.rows.length)),
+        h("div", { class: "tile g" }, h("b", {}, usd(res.total_usd)), h("span", {}, res.rows.length + "-month total"))),
+      h("h3", {}, "Month by month"),
+      table(["Month", "Users", "Ad views", "Direct ads", "Ad networks", "Total"], res.rows.map((x) => h("tr", {}, h("td", {}, x.month), h("td", {}, num(x.users)), h("td", {}, num(x.ad_views)),
+        h("td", {}, usd(x.direct_usd)), h("td", {}, usd(x.network_usd)), h("td", { class: "gold" }, usd(x.total_usd))))),
+      h("h3", {}, "At a steady size"),
+      table(["Users", "Per month", "Per year"], res.scenarios.map((s) => h("tr", {}, h("td", {}, num(s.users)), h("td", {}, usd(s.total_usd)), h("td", { class: "gold" }, usd(s.yearly_usd))))),
+      h("p", { class: "mute" }, res.note));
+  };
+
+  // Pipeline
+  const kind = h("select", { class: "i" }, r.kinds.map((k) => h("option", { value: k }, r.kind_labels[k])));
+  const pname = I({ placeholder: "Business or person" }), pemail = I({ type: "email", placeholder: "contact@business.com" }), pweb = I({ placeholder: "https://" }),
+    pbudget = I({ placeholder: "$500 a month" }), pnext = I({ placeholder: "Send intro email" });
+  const add = async (body) => { const res = await api("/adpartners", { method: "POST", json: body }); toast(res.added.duplicate ? "Already on the list." : "Added."); go("adpartners"); };
+  const stageSel = (p) => h("select", { class: "i", style: "min-width:120px", onchange: async (e) => {
+    try { await api("/adpartners/" + p.id, { method: "PUT", json: { stage: e.target.value } }); toast("Stage saved."); } catch (x) { toast(x.message, true); } } },
+    r.stages.map((s) => h("option", { value: s, selected: s === p.stage }, s.replace(/_/g, " "))));
+  const kindTotal = (k) => Object.values(r.counts[k] || {}).reduce((a, b) => a + b, 0);
+  const existing = new Set(r.partners.filter((p) => p.kind === "ad_network").map((p) => p.name.toLowerCase()));
+
+  put(clear(view),
+    h("div", { class: "card" }, h("h2", {}, "Ad money so far"), h("div", { class: "grid" }, tiles.map(([a, b, c]) => h("div", { class: "tile " + (c || "") }, h("b", {}, String(b)), h("span", {}, a))))),
+    h("div", { class: "card" }, h("h2", {}, "Free-tier ad revenue model (investor view)"),
+      h("p", { class: "mute" }, "Change the numbers to see what the free tier could earn. Direct ads are the sponsored spots sold on /advertise; ad networks fill the slots nobody bought. Estimates only."),
+      h("div", { class: "cols" }, h("div", {}, ["users", "free_share", "ads_per_user_day", "direct_fill", "direct_cpm"].map((k) => field(L[k], f[k]))),
+        h("div", {}, ["network_fill", "network_cpm", "growth_pct_month", "months"].map((k) => field(L[k], f[k])))),
+      h("div", { style: "height:10px" }),
+      h("div", { class: "row" }, B("Update the model", run, "primary"), B("Copy investor summary", async () => { if (!summary) await run(); await copy(summary, "Summary"); })),
+      h("div", { style: "height:12px" }), out),
+    h("div", { class: "card" }, h("h2", {}, "Ad suppliers to hook up now"),
+      h("p", { class: "mute" }, "These networks fill the free tier's ad slots when no direct ad is sold. Signing up and the app setup can start now; payout and tax details are yours to enter."),
+      r.suppliers.map((s) => h("div", { class: "switch", style: "margin:8px 0" }, h("div", { class: "t" }, h("b", {}, s.name), h("div", {}, s.what), h("div", { class: "mute" }, "You: " + s.owner_steps)),
+        h("div", { class: "row" }, safeUrl(s.url) ? h("a", { class: "btn small", href: safeUrl(s.url), target: "_blank", rel: "noopener noreferrer" }, "Open") : null,
+          existing.has(s.name.toLowerCase()) ? h("span", { class: "chip" }, "In pipeline") : B("Add to pipeline", () => add({ kind: "ad_network", name: s.name, website: s.url, next_step: "Open publisher account" }), "small"))))),
+    h("div", { class: "card" }, h("h2", {}, "Public partner sign-up"),
+      h("p", { class: "mute" }, "Share this link so advertisers, ad networks, ad investors and promoters can join the list now. Sign-ups land in the pipeline below as \"signed up\"."),
+      h("div", { class: "row" }, h("span", { class: "chip mono" }, r.signup_url), B("Copy link", () => copy(r.signup_url, "Link")),
+        B("Copy invite message", () => copy(`XV Cinematiq launches Dec 31 on Android. We're building our launch partner list: advertisers, ad networks, ad investors and promoters. Join free here: ${r.signup_url}`, "Message")))),
+    h("div", { class: "card" }, h("h2", {}, `Partner pipeline · ${num(r.partners.length)}`),
+      h("div", { class: "grid" }, r.kinds.map((k) => h("div", { class: "tile" }, h("b", {}, num(kindTotal(k))), h("span", {}, r.kind_labels[k])))),
+      h("h3", {}, "Add a partner"),
+      h("div", { class: "cols" }, h("div", {}, field("Type", kind), field("Name", pname), field("Email (encrypted)", pemail)), h("div", {}, field("Website", pweb), field("Budget or size", pbudget), field("Next step", pnext))),
+      h("div", { style: "height:10px" }),
+      B("Add to pipeline", () => add({ kind: kind.value, name: pname.value, email: pemail.value, website: pweb.value, budget: pbudget.value, next_step: pnext.value }), "primary"),
+      h("div", { style: "height:14px" }),
+      table(["Type", "Name", "Contact", "Stage", "Next step", "Updated", ""], r.partners.map((p) => h("tr", {}, h("td", {}, r.kind_labels[p.kind] || p.kind), h("td", {}, p.name, p.website && safeUrl(p.website) ? h("div", { class: "mute" }, p.website) : null, p.source === "web" ? h("div", { class: "gold" }, "signed up online") : null),
+        h("td", {}, p.contact_mask || h("span", { class: "mute" }, "none")), h("td", {}, stageSel(p)), h("td", {}, p.next_step || "", p.budget ? h("div", { class: "mute" }, p.budget) : null), h("td", {}, fmtTime(p.updated_at)),
+        h("td", {}, h("div", { class: "row" },
+          B("Copy draft email", async () => { const d = await api(`/adpartners/${p.id}/draft`); await copy(`Subject: ${d.subject}\n\n${d.body}`, "Draft"); }, "small"),
+          p.contact_mask && STATE.me.perms.includes("admins.manage") ? B("Copy email address", async () => { const c = await api(`/adpartners/${p.id}/contact`, { method: "POST", json: {} }); if (c.email) await copy(c.email, "Email (logged)"); }, "small") : null)))),
+        "No partners yet. Add the ad networks above, or share the sign-up link."),
+      h("p", { class: "mute" }, "Draft emails are copied, never sent from here. Review them and send from the company inbox.")));
+  run().catch((e) => toast(e.message, true));
 };
 
 // ---------- Operations ----------

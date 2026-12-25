@@ -4,6 +4,8 @@
 import privacyHtml from "./privacy.html";
 import annexHtml from "./annex.html";
 import advertiseHtml from "./advertise.html";
+import partnersHtml from "./partners.html";
+import { publicSignup } from "./adpartners.js";
 import { AD_PACKAGES, validateAd, checkoutUrl, paymentMatches, pickAd, publicAd, statsView } from "./ads.js";
 import {
   TIERS, STOCK_VOICES, STOCK_AVATARS, isLaunched, utcDay, validateRender, mapStatus, isFinal, isTier,
@@ -291,6 +293,26 @@ const ADMIN_HEADERS = {
 
 const WAITLIST_ORIGINS = ["https://xvdrippstation15.myshopify.com", "https://xvdrippstation.com", "https://www.xvdrippstation.com"];
 
+/** Public sign-up for ad partners and investors (the /partners page posts here). */
+async function partnerSignupRoute(request, env, method) {
+  const o = request.headers.get("origin") ?? "";
+  const self = new URL(request.url).origin;
+  const allowed = [self, ...WAITLIST_ORIGINS, ...String(env.WAITLIST_ORIGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean)];
+  const cors = o && allowed.includes(o) && o !== self ? { "access-control-allow-origin": o, vary: "origin" } : {};
+  if (method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
+  }
+  if (method !== "POST") return err("Not found.", 404);
+  if (o && !allowed.includes(o)) return err("Not allowed from this site.", 403);
+  try {
+    const out = await publicSignup(request, env, await readJson(request, 4000));
+    return new Response(JSON.stringify(out), { status: 201, headers: { ...JSON_HEADERS, ...cors } });
+  } catch (e) {
+    const status = e instanceof VaultError ? e.status : 500;
+    return new Response(JSON.stringify({ error: e instanceof VaultError ? e.message : "Try again." }), { status, headers: { ...JSON_HEADERS, ...cors } });
+  }
+}
+
 /** Public VIP waitlist sign-up (the Shopify waitlist page posts here). */
 async function waitlistRoute(request, env, method) {
   const o = request.headers.get("origin") ?? "";
@@ -360,6 +382,8 @@ export default {
     if (pathname === "/v1/waitlist") return waitlistRoute(request, env, method);
 
     if (method === "GET" && (pathname === "/advertise" || pathname === "/advertise/thanks")) return new Response(advertiseHtml, { headers: HTML_HEADERS });
+    if (method === "GET" && pathname === "/partners") return new Response(partnersHtml, { headers: { ...HTML_HEADERS, "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
+    if (pathname === "/v1/partners/signup") return partnerSignupRoute(request, env, method);
     if (method === "GET" && pathname === "/v1/ads/packages") return json({ packages: Object.fromEntries(Object.entries(AD_PACKAGES).map(([k, p]) => [k, { impressions: p.impressions, price_usd: p.cents / 100 }])) });
     if (method === "POST" && pathname === "/v1/ads") return createAd(request, env);
     if (method === "POST" && pathname === "/v1/admin/ads/paid") return adPaid(request, env);

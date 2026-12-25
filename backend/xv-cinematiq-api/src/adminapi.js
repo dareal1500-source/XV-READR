@@ -8,6 +8,7 @@ import { listAudit, verifyChain, anomalies, appendAudit } from "./audit.js";
 import { adminLaunch, adminAi, adminCheck } from "./claude.js";
 import { utcDay } from "./logic.js";
 import * as ent from "./ent/api.js";
+import * as adp from "./adpartners.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -175,6 +176,29 @@ async function route(request, env, ctx, url) {
       headers: { "content-type": "application/json", "cache-control": "no-store", "content-disposition": `attachment; filename="term-sheet-${deal.id}.json"` },
     });
   }
+
+  // ---- Ad Partners & Investors desk ----
+  if (m === "GET" && path === "/adpartners") {
+    need("partner.manage");
+    const site = new URL(request.url).origin;
+    return json({ ...(await adp.listPartners(env)), money: await adp.adMoney(env), suppliers: adp.AD_SUPPLIERS, kinds: adp.PARTNER_KINDS, kind_labels: adp.KIND_LABELS,
+      stages: adp.PARTNER_STAGES, signup_url: `${site}/partners`, advertise_url: `${site}/advertise`, blended_cpm: adp.blendedCpm() });
+  }
+  if (m === "POST" && path === "/adpartners/forecast") {
+    need("partner.manage");
+    const f = adp.forecast(await body(request));
+    return json({ ...f, summary: adp.investorSummary(f) });
+  }
+  if (m === "POST" && path === "/adpartners") { need("partner.manage"); return json(await adp.addPartner(env, me, await body(request))); }
+  const apm = path.match(/^\/adpartners\/(ap_[a-f0-9]{16})(\/draft|\/contact)?$/);
+  if (apm && m === "PUT" && !apm[2]) { need("partner.manage"); return json(await adp.updatePartner(env, me, apm[1], await body(request))); }
+  if (apm && m === "GET" && apm[2] === "/draft") {
+    need("partner.manage");
+    const p = (await adp.listPartners(env)).partners.find((x) => x.id === apm[1]);
+    if (!p) return err("Partner not found.", 404);
+    return json(adp.draftEmail(p, { site: new URL(request.url).origin, company_email: env.COMPANY_EMAIL || "" }));
+  }
+  if (apm && m === "POST" && apm[2] === "/contact") { need("admins.manage"); fresh(); return json(await adp.partnerContact(env, me, apm[1])); }
 
   // ---- Enterprise workspaces ----
   if (m === "GET" && path === "/enterprise/workspaces") { need("ops.manage"); return json(await ent.adminListWorkspaces(env)); }

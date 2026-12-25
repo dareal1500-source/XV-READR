@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Become an XV Cinematiq launch partner</title>
+<style>
+  :root { --gold:#D4AF37; --gold2:#F5D061; --ink:#060A14; --text:#EEF2FF; --muted:#B9C3E6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--text); background:linear-gradient(160deg,#1E56D9,#0D2B7A 35%,#060A14 75%); min-height:100vh; }
+  main { max-width:720px; margin:0 auto; padding:28px max(16px,5vw); }
+  h1 { color:var(--gold2); font-size:clamp(30px,5vw,44px); line-height:1.1; margin:0 0 8px; }
+  h2 { color:var(--gold2); margin:0 0 8px; font-size:22px; }
+  .card { background:rgba(13,27,68,.85); border:1px solid var(--gold); border-radius:16px; padding:18px; margin:16px 0; }
+  .kinds { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .kinds label { border:1px solid #D4AF3780; border-radius:12px; padding:12px; cursor:pointer; display:block; }
+  .kinds b { color:var(--gold2); display:block; }
+  .kinds span { color:var(--muted); font-size:14px; }
+  .field { display:grid; gap:4px; margin:10px 0; }
+  input[type=text], input[type=email], input[type=url], textarea, select { font:16px system-ui; padding:10px; border-radius:10px; border:1px solid #D4AF3780; background:#060A14; color:var(--text); width:100%; }
+  textarea { min-height:80px; }
+  .btn { background:var(--gold); color:var(--ink); font-weight:700; border:0; border-radius:12px; padding:14px 18px; font-size:16px; cursor:pointer; }
+  .muted { color:var(--muted); font-size:14px; }
+  .err { color:#FFB4AB; } .ok { color:#A8F0C6; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin:12px 0; }
+  .check input { width:20px; height:20px; margin-top:2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Become an XV Cinematiq launch partner</h1>
+  <p>XV Cinematiq, an AI video app for creators, launches on Android on December 31, 2026. The free tier is ad-supported. Join our launch partner list to advertise, fill ad slots, back the ad side of the business, or help promote the launch.</p>
+
+  <section class="card" id="done" hidden>
+    <h2>You're on the list</h2>
+    <p>Thank you. We'll reach out from the XV Industries inbox before launch.</p>
+  </section>
+
+  <form class="card" id="f" novalidate>
+    <h2>I want to…</h2>
+    <div class="kinds">
+      <label><input type="radio" name="kind" value="advertiser" checked> <b>Advertise</b><span>Put my business in front of creators.</span></label>
+      <label><input type="radio" name="kind" value="ad_network"> <b>Supply ads</b><span>I'm an ad network or agency.</span></label>
+      <label><input type="radio" name="kind" value="investor"> <b>Back the ad side</b><span>Get the revenue model and launch numbers first.</span></label>
+      <label><input type="radio" name="kind" value="promoter"> <b>Promote</b><span>Help spread the word at launch.</span></label>
+    </div>
+    <div class="field"><label for="name">Business or your name</label><input id="name" type="text" maxlength="80" autocomplete="organization" required></div>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" maxlength="254" autocomplete="email" required></div>
+    <div class="field"><label for="website">Website (optional)</label><input id="website" type="url" maxlength="300" placeholder="https://"></div>
+    <div class="field"><label for="budget">Budget or size (optional)</label><input id="budget" type="text" maxlength="60" placeholder="e.g. $500 a month, 20k followers"></div>
+    <div class="field"><label for="message">Anything we should know? (optional)</label><textarea id="message" maxlength="2000"></textarea></div>
+    <label class="check"><input id="consent" type="checkbox"> <span>XV Industries LLC may contact me about the launch partner program. I can ask to be removed at any time.</span></label>
+    <p class="muted">Joining is free and non-binding. This page is not an offer to sell securities or a promise of returns. Any agreement would be in a separate signed document.</p>
+    <button class="btn" type="submit" id="go">Join the partner list</button>
+    <p id="msg" role="status" aria-live="polite"></p>
+  </form>
+  <p class="muted"><a href="/advertise" style="color:var(--gold2)">Ready to buy ads now?</a> · <a href="/privacy" style="color:var(--gold2)">Privacy Policy</a></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("msg"); msg.className = ""; msg.textContent = "";
+  if (!$("consent").checked) { msg.className = "err"; msg.textContent = "Tick the box so we can contact you."; return; }
+  const body = { kind: document.querySelector("input[name=kind]:checked").value, name: $("name").value, email: $("email").value,
+    website: $("website").value, budget: $("budget").value, message: $("message").value, consent: true };
+  $("go").disabled = true;
+  try {
+    const r = await fetch("/v1/partners/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(out.error || "Try again.");
+    $("f").hidden = true; $("done").hidden = false;
+  } catch (err) { msg.className = "err"; msg.textContent = err.message; }
+  finally { $("go").disabled = false; }
+});
+</script>
+</body>
+</html>
