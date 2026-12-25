@@ -6,7 +6,7 @@ export const AD_PACKAGES = {
   PRO: { impressions: 50000, cents: 19900, link: "https://buy.stripe.com/fZu14hgrGbzJbjf20efAc0l", plink: "plink_1UkrsU9vO4m2xzBgbr6WkrBH" },
   MAX: { impressions: 250000, cents: 79900, link: "https://buy.stripe.com/eVqcMZ7Va33devr6gufAc0m", plink: "plink_1UkrsU9vO4m2xzBgBiKG9j0I" },
   // XV Christmas Sale: paid in full, ends Dec 31, 2026 at 11:59 PM Central. Hidden until its Stripe link is filled in.
-  CHRISTMAS: { impressions: 150000, cents: 49999, link: "", plink: "", sale: "XV Christmas Sale", ends: Date.parse("2027-01-01T05:59:59Z") },
+  CHRISTMAS: { impressions: 150000, cents: 49999, link: "https://buy.stripe.com/8x200dgrGcDN5YV5cqfAc0n", plink: "plink_1UqZN59vO4m2xzBgvtS7LlGn", sale: "XV Christmas Sale", ends: Date.parse("2027-01-01T05:59:59Z") },
 };
 
 /** True when a package can be bought right now: it has a Stripe link and its sale hasn't ended. */

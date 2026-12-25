@@ -5,6 +5,7 @@ import privacyHtml from "./privacy.html";
 import annexHtml from "./annex.html";
 import advertiseHtml from "./advertise.html";
 import partnersHtml from "./partners.html";
+import { ICON_192, ICON_512 } from "./adminicons.js";
 import { publicSignup } from "./adpartners.js";
 import { AD_PACKAGES, openPackages, validateAd, checkoutUrl, paymentMatches, pickAd, publicAd, statsView } from "./ads.js";
 import {
@@ -370,6 +371,17 @@ export default {
     if (method === "GET" && pathname === "/v1/music") return admin.publicPlaylist(env);
     if (method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
       return new Response(adminHtml, { headers: ADMIN_HEADERS });
+    }
+    if (method === "GET" && pathname === "/admin/manifest.webmanifest") {
+      return new Response(JSON.stringify({ name: "XV Command Center", short_name: "XV Admin", id: "/admin", start_url: "/admin", scope: "/admin",
+        display: "standalone", background_color: "#070b18", theme_color: "#070b18",
+        icons: [{ src: "/admin/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" }, { src: "/admin/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }] }),
+        { headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=3600" } });
+    }
+    const iconM = pathname.match(/^\/admin\/icon-(192|512)\.png$/);
+    if (method === "GET" && iconM) {
+      const bin = Uint8Array.from(atob(iconM[1] === "192" ? ICON_192 : ICON_512), (c) => c.charCodeAt(0));
+      return new Response(bin, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     }
     if (pathname.startsWith("/admin/api/")) return adminApi.handle(request, env, ctx, url);
     if (pathname.startsWith("/enterprise/api/")) return entApi.handle(request, env, ctx, url);

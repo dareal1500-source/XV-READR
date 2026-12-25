@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>XV Command Center</title>
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<meta name="theme-color" content="#070b18">
+<link rel="icon" href="/admin/icon-192.png">
+<link rel="apple-touch-icon" href="/admin/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -191,7 +195,9 @@ function field(label, input) { const id = "f" + Math.random().toString(36).slice
 const I = (props = {}) => h("input", { class: "i", autocomplete: "off", ...props });
 
 // ---------- Sign-in ----------
-const STATE = { me: null, view: "command" };
+const STATE = { me: null, view: "command", install: null };
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); STATE.install = e; if (STATE.me) drawTop(); });
+window.addEventListener("appinstalled", () => { STATE.install = null; toast("XV Command Center installed."); if (STATE.me) drawTop(); });
 async function showLogin(msg) {
   const root = clear($("root"));
   const cfg = await fetch("/admin/api/auth/config", { headers: { "x-xv-csrf": "1" } }).then((r) => r.json()).catch(() => ({}));
@@ -273,7 +279,9 @@ function drawTop() {
   const title = (VIEWS.find((x) => x[0] === STATE.view) || [])[2] || "";
   put(clear(t), h("h1", {}, title), h("span", { class: "chip goldc" }, cd),
     h("span", { class: "chip" }, h("span", { class: "dot " + (STATE.me.step_up_fresh ? "on" : "") }), STATE.me.step_up_fresh ? "Passkey fresh" : "Passkey needed for sensitive steps"),
-    h("span", { class: "chip mono" }, STATE.me.role), B("Sign out", async () => { await api("/auth/logout", { method: "POST", json: {} }); showLogin("Signed out."); }, "small"));
+    h("span", { class: "chip mono" }, STATE.me.role),
+    STATE.install ? B("Install app", async () => { const e = STATE.install; e.prompt(); await e.userChoice.catch(() => {}); STATE.install = null; drawTop(); }, "small primary") : null,
+    B("Sign out", async () => { await api("/auth/logout", { method: "POST", json: {} }); showLogin("Signed out."); }, "small"));
 }
 function go(v) {
   STATE.view = v; try { localStorage.setItem("xvview", v); } catch {}
