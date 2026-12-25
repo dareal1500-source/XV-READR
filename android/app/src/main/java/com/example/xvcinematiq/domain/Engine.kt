@@ -80,7 +80,8 @@ data class MusicTrack(val id: Long, val title: String, val artist: String, val u
 enum class AudioPhase { LOADING, NO_TRACKS, BUFFERING, PLAYING, PAUSED_BY_USER, PAUSED_BACKGROUND, ERROR }
 
 /**
- * Mi$ta1500 artist-locked player rules. Lite: always on. Paid: may mute, and muting really pauses playback.
+ * Mi$ta1500 artist-locked player rules. XV Player shuffles the songs and never stops while the app is open.
+ * Lite: always on with sound. Pro (paid tiers): may mute; muting turns the sound down, the music keeps playing.
  * The songs come from the server playlist; nothing is hard-coded.
  */
 data class Mista1500Player(
@@ -109,14 +110,17 @@ data class Mista1500Player(
         return copy(currentTrackIndex = i)
     }
 
-    /** Should the speaker be on right now? */
-    fun shouldPlay(foreground: Boolean, playlistSize: Int): Boolean = foreground && wantsSound && playlistSize > 0
+    /** Muting only turns the sound down: the music never stops while the app is open. */
+    val volume: Float get() = if (wantsSound) 1f else 0f
+
+    /** Should the player be running right now? Muted or not, it keeps playing. */
+    fun shouldPlay(foreground: Boolean, playlistSize: Int): Boolean = foreground && playlistSize > 0
 
     fun pillLabel(phase: AudioPhase, track: MusicTrack?): String = when (phase) {
         AudioPhase.LOADING -> "Mi\$ta1500 • Loading songs…"
         AudioPhase.NO_TRACKS -> "Mi\$ta1500 • No songs added yet"
         AudioPhase.BUFFERING -> "Mi\$ta1500 • Starting ${track?.title ?: ""}".trimEnd()
-        AudioPhase.PLAYING -> "♪ ${track?.title ?: artistLocked}" + if (!tier.isPaid) " • Lite" else ""
+        AudioPhase.PLAYING -> "♪ ${track?.title ?: artistLocked}" + when { !tier.isPaid -> " • Lite"; !wantsSound -> " • Muted"; else -> "" }
         AudioPhase.PAUSED_BY_USER -> "Mi\$ta1500 • Paused"
         AudioPhase.PAUSED_BACKGROUND -> "Mi\$ta1500 • Paused"
         AudioPhase.ERROR -> "Mi\$ta1500 • Can't reach the music"

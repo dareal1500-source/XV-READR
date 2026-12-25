@@ -522,12 +522,28 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
     private val _audioPhase = MutableStateFlow(AudioPhase.LOADING)
     val audioPhase: StateFlow<AudioPhase> = _audioPhase
     private var foreground = false
+    private val _spotifyUrl = MutableStateFlow<String?>(null)
+    /** "Listen on Spotify": real Spotify streams only count when people play there. */
+    val spotifyUrl: StateFlow<String?> = _spotifyUrl
+    private var reportedTrackUrl: String? = null
+
+    /** Counts a song once when it starts (not again when it resumes after the app comes back). */
+    private fun reportPlayOnce() {
+        val t = currentTrack() ?: return
+        if (t.url == reportedTrackUrl) return
+        reportedTrackUrl = t.url
+        val muted = !mista().wantsSound
+        viewModelScope.launch {
+            val token = deviceToken() ?: return@launch
+            withContext(Dispatchers.IO) { api.reportPlay(token, t.id, muted) }
+        }
+    }
     private var playlistLoadedAt = 0L
     private var failedInARow = 0
     private val audio by lazy {
         MistaAudio(
             getApplication(),
-            onPhase = { _audioPhase.value = it },
+            onPhase = { _audioPhase.value = it; if (it == AudioPhase.PLAYING) reportPlayOnce() },
             onTrackEnded = { failedInARow = 0; advanceTrack() },
             onTrackFailed = {
                 failedInARow++
@@ -553,8 +569,9 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
             is ApiResult.Ok -> {
                 playlistLoadedAt = System.currentTimeMillis()
                 failedInARow = 0
-                _playlist.value = r.value
-                if (r.value.isEmpty()) audio.pause(AudioPhase.NO_TRACKS)
+                _playlist.value = r.value.tracks
+                _spotifyUrl.value = r.value.spotifyUrl
+                if (r.value.tracks.isEmpty()) audio.pause(AudioPhase.NO_TRACKS)
             }
             is ApiResult.Err -> if (_playlist.value.isEmpty()) _audioPhase.value = AudioPhase.ERROR
         }
@@ -567,15 +584,15 @@ class XvViewModel(app: Application) : AndroidViewModel(app) {
         val p = mista()
         when {
             list.isEmpty() -> if (_audioPhase.value != AudioPhase.LOADING && _audioPhase.value != AudioPhase.ERROR) _audioPhase.value = AudioPhase.NO_TRACKS
-            !p.wantsSound -> audio.pause(AudioPhase.PAUSED_BY_USER)
             !foreground -> audio.pause(AudioPhase.PAUSED_BACKGROUND)
-            else -> audio.play(list[p.indexIn(list.size)])
+            else -> { audio.setMuted(!p.wantsSound); audio.play(list[p.indexIn(list.size)]) }
         }
     }
 
     private fun advanceTrack() = viewModelScope.launch {
         val size = _playlist.value.size
-        prefs.update { it.copy(mistaTrack = Mista1500Player(it.tier, it.mistaMuted, it.mistaTrack).next(size).currentTrackIndex) }
+        // XV Player plays on random: each song is followed by a different random one.
+        prefs.update { it.copy(mistaTrack = Mista1500Player(it.tier, it.mistaMuted, it.mistaTrack).shuffle(size).currentTrackIndex) }
     }
 
     init {

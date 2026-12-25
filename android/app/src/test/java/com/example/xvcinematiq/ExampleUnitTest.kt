@@ -206,15 +206,19 @@ class ExampleUnitTest {
     }
 
     // ---- Mi$ta1500 player ----
-    @Test fun mistaPlayerLockedOnForLiteAndMuteReallyPausesOnPaid() {
+    @Test fun mistaPlayerLockedOnForLiteAndMuteOnlySilencesOnPro() {
         val lite = Mista1500Player(LicenseTier.LITE_FREE)
         assertTrue(lite.toggleMute().wantsSound)
         // Even a muted flag saved on the phone can't silence Lite.
         assertTrue(Mista1500Player(LicenseTier.LITE_FREE, isUserMuted = true).wantsSound)
+        assertEquals(1f, Mista1500Player(LicenseTier.LITE_FREE, isUserMuted = true).volume)
         val paid = Mista1500Player(LicenseTier.CREATOR_SUPREME_500).toggleMute()
         assertFalse(paid.wantsSound)
-        assertFalse(paid.shouldPlay(foreground = true, playlistSize = 3))
-        assertTrue(paid.toggleMute().shouldPlay(foreground = true, playlistSize = 3))
+        assertEquals(0f, paid.volume)
+        // Muted, the music never stops: it keeps playing with the sound off.
+        assertTrue(paid.shouldPlay(foreground = true, playlistSize = 3))
+        assertTrue(Mista1500Player(LicenseTier.ENTERPRISE_2500, isUserMuted = true).shouldPlay(foreground = true, playlistSize = 1))
+        assertEquals(1f, paid.toggleMute().volume)
     }
 
     @Test fun mistaPlayerOnlyPlaysOnScreenWithSongs() {
@@ -240,6 +244,7 @@ class ExampleUnitTest {
         assertEquals("Mi\$ta1500 • No songs added yet", p.pillLabel(AudioPhase.NO_TRACKS, null))
         assertEquals("♪ Walk Alone • Lite", p.pillLabel(AudioPhase.PLAYING, t))
         assertEquals("♪ Walk Alone", Mista1500Player(LicenseTier.ENTERPRISE_2500).pillLabel(AudioPhase.PLAYING, t))
+        assertEquals("♪ Walk Alone • Muted", Mista1500Player(LicenseTier.ENTERPRISE_2500, isUserMuted = true).pillLabel(AudioPhase.PLAYING, t))
         assertEquals("Mi\$ta1500 • Can't reach the music", p.pillLabel(AudioPhase.ERROR, null))
     }
 
@@ -248,6 +253,13 @@ class ExampleUnitTest {
         val list = com.example.xvcinematiq.net.CinematiqApi.parseMusic(o)
         assertEquals(1, list.size)
         assertEquals("Walk Alone", list[0].title)
+    }
+
+    @Test fun spotifyLinkMustBeOpenSpotify() {
+        val ok = org.json.JSONObject("""{"spotify_url":"https://open.spotify.com/playlist/0lSHH4SxCWNpMKqtfZDmLu"}""")
+        assertEquals("https://open.spotify.com/playlist/0lSHH4SxCWNpMKqtfZDmLu", com.example.xvcinematiq.net.CinematiqApi.parseSpotify(ok))
+        assertNull(com.example.xvcinematiq.net.CinematiqApi.parseSpotify(org.json.JSONObject("""{"spotify_url":"https://evil.example/playlist/0lSHH4SxCWNpMKqtfZDmLu"}""")))
+        assertNull(com.example.xvcinematiq.net.CinematiqApi.parseSpotify(org.json.JSONObject("{}")))
     }
 
     @Test fun appShipsNoBuiltInPresenters() {

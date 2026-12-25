@@ -38,6 +38,7 @@ data class AdReview(
     val pkg: String, val status: String, val impressionsServed: Long, val impressionsBought: Long, val clicks: Long,
 )
 
+data class MusicFeed(val tracks: List<MusicTrack>, val spotifyUrl: String?)
 data class DeviceRegistration(val deviceId: String, val token: String, val tier: String)
 
 sealed interface ApiResult<out T> {
@@ -133,8 +134,13 @@ class CinematiqApi(
         }
 
     /** The Mi$ta1500 playlist the owner manages in the admin console. Only https songs are kept. */
-    fun music(): ApiResult<List<MusicTrack>> =
-        call(Request.Builder().url("$baseUrl/v1/music").get().build(), ::parseMusic)
+    fun music(): ApiResult<MusicFeed> =
+        call(Request.Builder().url("$baseUrl/v1/music").get().build()) { o -> MusicFeed(parseMusic(o), parseSpotify(o)) }
+
+    /** Reports that a song started in XV Player (counted in the owner's console). */
+    fun reportPlay(token: String, trackId: Long, muted: Boolean): ApiResult<Boolean> =
+        call(Request.Builder().url("$baseUrl/v1/music/play").header("Authorization", "Bearer $token")
+            .post(JSONObject().put("track_id", trackId).put("muted", muted).toString().toRequestBody(JSON)).build()) { o -> o.optBoolean("counted") }
 
     /** Stock avatars customers may render with (the owner picks them; never the owner's own). */
     fun avatars(): ApiResult<List<RenderCatalog.Choice>> =
@@ -177,6 +183,10 @@ class CinematiqApi(
                 else MusicTrack(t.optLong("id"), title.take(100), t.optString("artist", "Mi\$ta1500").ifBlank { "Mi\$ta1500" }, url)
             }
         }
+
+        /** The owner's Spotify link, only when it really is an open.spotify.com link. */
+        fun parseSpotify(o: JSONObject): String? =
+            o.optString("spotify_url").takeIf { Regex("^https://open\\.spotify\\.com/(artist|playlist|album|track)/[A-Za-z0-9]{22}$").matches(it) }
 
         fun parseJob(o: JSONObject) = RenderJob(
             jobId = o.getString("job_id"),

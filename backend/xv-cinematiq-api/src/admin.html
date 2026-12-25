@@ -650,6 +650,7 @@ VIEW_FN.adpartners = async (view) => {
 VIEW_FN.ops = async (view) => {
   const [k, music, av, rend, devs] = await Promise.all([api("/ops/keys"), api("/ops/music"), api("/ops/avatars"), api("/ops/renders"), api("/ops/devices")]);
   const keyResults = h("div");
+  const spotifyIn = I({ value: music.spotify_url || "", placeholder: "https://open.spotify.com/…" });
   const mTitle = I({ placeholder: "Mi$ta1500 — Walk Alone" }), mFile = h("input", { class: "i", type: "file", accept: ".mp3,.m4a,audio/mpeg,audio/mp4" });
   const picked = new Set(av.stock.map((a) => a.id));
   const avq = I({ placeholder: "Search HeyGen avatars" });
@@ -668,7 +669,11 @@ VIEW_FN.ops = async (view) => {
         put(clear(keyResults), Object.entries(r).map(([n, v]) => h("p", { class: v.ok ? "ok" : "bad" }, `${n}: ${v.ok ? "working" : v.error}`)));
       }, "primary"), B("Test Lil XV", async () => { const r = await api("/ops/ai/check", { method: "POST", json: {} }); keyResults.append(h("p", { class: r.ok ? "ok" : "bad" }, "Claude: " + (r.ok ? "working" : r.error))); }), h("span", { class: "mute" }, "Renders: " + k.render_path)), keyResults),
     h("div", { class: "card" }, h("h2", {}, "Mi$ta1500 playlist"),
-      table(["#", "Song", "Listen", ""], music.tracks.map((t, i) => h("tr", {}, h("td", {}, i + 1), h("td", {}, t.title, h("div", { class: "mute" }, t.enabled ? "On" : "Off")),
+      h("p", { class: "mute" }, "XV Player plays these on shuffle in the app and counts every play here. Spotify counts only plays made on Spotify, so the app also shows a Listen on Spotify button."),
+      h("div", { class: "row" }, h("div", { class: "spacer" }, field("Spotify link the app shows", spotifyIn)), B("Save Spotify link", async () => { await api("/ops/music/spotify", { method: "PUT", json: { url: spotifyIn.value } }); toast("Spotify link saved."); go("ops"); }, "small")),
+      h("div", { style: "height:10px" }),
+      table(["#", "Song", "Plays (7 days)", "Listen", ""], music.tracks.map((t, i) => h("tr", {}, h("td", {}, i + 1), h("td", {}, t.title, h("div", { class: "mute" }, t.enabled ? "On" : "Off")),
+        h("td", {}, h("b", { class: "gold" }, num(t.plays)), " (" + num(t.week) + ")", h("div", { class: "mute" }, `${num(t.audible)} with sound · ${num(t.muted)} muted · ${num(t.listeners)} phones`)),
         h("td", {}, safeUrl(t.url) ? h("audio", { controls: true, preload: "none", src: safeUrl(t.url), style: "max-width:220px" }) : null),
         h("td", {}, h("div", { class: "row" }, B(t.enabled ? "Turn off" : "Turn on", async () => { await api(`/ops/music/${t.id}/toggle`, { method: "POST", json: {} }); go("ops"); }, "small"),
           B("Delete", async () => { if (!confirm("Delete this song?")) return; await api(`/ops/music/${t.id}`, { method: "DELETE" }); go("ops"); }, "small danger"))))), "No songs yet. Upload one below."),

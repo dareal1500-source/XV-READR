@@ -369,6 +369,11 @@ export default {
     if (method === "POST" && pathname === "/v1/devices") return registerDevice(request, env);
     if (method === "POST" && pathname === "/v1/admin/tier") return setTier(request, env);
     if (method === "GET" && pathname === "/v1/music") return admin.publicPlaylist(env);
+    if (method === "POST" && pathname === "/v1/music/play") {
+      const device = await authDevice(request, env);
+      if (!device) return err("Sign in again (device token missing or invalid).", 401);
+      return admin.recordPlay(env, device, await readJson(request, 500));
+    }
     if (method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
       return new Response(adminHtml, { headers: ADMIN_HEADERS });
     }

@@ -210,12 +210,18 @@ fun StatusPill(vm: XvViewModel, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(if (phase == AudioPhase.PLAYING || phase == AudioPhase.BUFFERING) Icons.Filled.MusicNote else Icons.Filled.MusicOff,
-                contentDescription = if (s.tier.isPaid) "Play or pause Mi\$ta1500 music" else "Mi\$ta1500 music", tint = Xv.Gold)
+                contentDescription = if (s.tier.isPaid) "Mute or unmute Mi\$ta1500 music" else "Mi\$ta1500 music", tint = Xv.Gold)
             Text(player.pillLabel(phase, track), color = Xv.GoldLight, fontSize = 12.sp, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 190.dp))
             IconButton(onClick = vm::nextMistaTrack, modifier = Modifier.testTag("mista_next")) {
                 Icon(Icons.Filled.Shuffle, contentDescription = "Play a different Mi\$ta1500 song", tint = Xv.Gold)
             }
+        }
+        val spotify by vm.spotifyUrl.collectAsState()
+        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+        spotify?.let { link ->
+            Text("Listen on Spotify ↗", color = Xv.Gold, fontSize = 12.sp,
+                modifier = Modifier.heightIn(min = 48.dp).clickable { runCatching { uriHandler.openUri(link) } }.padding(vertical = 14.dp).testTag("mista_spotify"))
         }
     }
 }

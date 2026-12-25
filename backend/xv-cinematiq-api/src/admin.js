@@ -49,16 +49,53 @@ export async function checkKeys(env, f = fetch) {
 
 // ---------- Music ----------
 
+export const DEFAULT_SPOTIFY = "https://open.spotify.com/artist/4peY5jEqAYQtYiBcKdaaRL";
+const SPOTIFY_RE = /^https:\/\/open\.spotify\.com\/(artist|playlist|album|track)\/[A-Za-z0-9]{22}$/;
+
 export async function publicPlaylist(env) {
   const { results } = await env.DB.prepare("SELECT * FROM music_tracks WHERE enabled = 1 ORDER BY position, id").all();
-  return new Response(JSON.stringify({ tracks: results.map(trackView) }), {
+  const spotify = await getSetting(env, "spotify_url", DEFAULT_SPOTIFY);
+  return new Response(JSON.stringify({ tracks: results.map(trackView), spotify_url: spotify }), {
     headers: { ...JSON_HEADERS, "cache-control": "public, max-age=60" },
   });
 }
 
 export async function listMusic(env) {
   const { results } = await env.DB.prepare("SELECT * FROM music_tracks ORDER BY position, id").all();
-  return json({ tracks: results.map((r) => ({ ...trackView(r), enabled: !!r.enabled, uploaded: !!r.media_key })) });
+  const week = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+  const stats = await env.DB.prepare(`SELECT track_id, COUNT(*) AS plays, SUM(CASE WHEN muted = 0 THEN 1 ELSE 0 END) AS audible,
+    SUM(CASE WHEN day >= ? THEN 1 ELSE 0 END) AS week, COUNT(DISTINCT device_id) AS listeners FROM music_plays GROUP BY track_id`).bind(week).all();
+  const by = new Map(stats.results.map((r) => [r.track_id, r]));
+  const z = { plays: 0, audible: 0, week: 0, listeners: 0 };
+  return json({
+    spotify_url: await getSetting(env, "spotify_url", DEFAULT_SPOTIFY),
+    tracks: results.map((r) => { const st = by.get(r.id) || z; return { ...trackView(r), enabled: !!r.enabled, uploaded: !!r.media_key,
+      plays: st.plays, audible: st.audible || 0, muted: st.plays - (st.audible || 0), week: st.week || 0, listeners: st.listeners }; }),
+  });
+}
+
+/** Owner sets the Spotify link the app shows ("Listen on Spotify"). */
+export async function setSpotify(env, body) {
+  const url = String(body?.url ?? "").trim().split("?")[0];
+  if (!SPOTIFY_RE.test(url)) return err("Use an open.spotify.com artist, playlist, album or track link.", 400);
+  await putSetting(env, "spotify_url", url);
+  return json({ spotify_url: url });
+}
+
+/** The app reports each song start (muted or not). Capped per phone so counts stay honest. */
+export async function recordPlay(env, device, body) {
+  const trackId = Number(body?.track_id);
+  if (!Number.isInteger(trackId) || trackId < 1) return err("Send track_id.", 400);
+  const t = await env.DB.prepare("SELECT id FROM music_tracks WHERE id = ? AND enabled = 1").bind(trackId).first();
+  if (!t) return err("Unknown song.", 404);
+  const now = Date.now();
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM music_plays WHERE device_id = ? AND at > ?").bind(device.id, now - 864e5).first();
+  if ((recent?.n ?? 0) >= 300) return json({ counted: false, reason: "daily cap" });
+  const dup = await env.DB.prepare("SELECT id FROM music_plays WHERE device_id = ? AND track_id = ? AND at > ?").bind(device.id, trackId, now - 30_000).first();
+  if (dup) return json({ counted: false, reason: "duplicate" });
+  await env.DB.prepare("INSERT INTO music_plays (track_id, device_id, muted, day, at) VALUES (?, ?, ?, ?, ?)")
+    .bind(trackId, device.id, body?.muted === true ? 1 : 0, new Date(now).toISOString().slice(0, 10), now).run();
+  return json({ counted: true }, 201);
 }
 
 async function nextPosition(env) {

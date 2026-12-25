@@ -34,6 +34,14 @@ class MistaAudio(
     private var wantPlaying = false
     private var focusLost = false
     private var released = false
+    private var muted = false
+    private var ducked = false
+
+    private fun volume(): Float = if (muted) 0f else if (ducked) 0.25f else 1f
+    private fun applyVolume() { val v = volume(); player?.setVolume(v, v) }
+
+    /** Pro mute: sound off, playback keeps going. */
+    fun setMuted(on: Boolean) { muted = on; applyVolume() }
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         main.post {
@@ -43,10 +51,11 @@ class MistaAudio(
                     player?.takeIf { prepared && it.isPlaying }?.pause()
                     if (wantPlaying) onPhase(AudioPhase.PAUSED_BACKGROUND)
                 }
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> player?.setVolume(0.25f, 0.25f)
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { ducked = true; applyVolume() }
                 AudioManager.AUDIOFOCUS_GAIN -> {
                     focusLost = false
-                    player?.setVolume(1f, 1f)
+                    ducked = false
+                    applyVolume()
                     if (wantPlaying && prepared) { player?.start(); onPhase(AudioPhase.PLAYING) }
                 }
             }
@@ -101,6 +110,7 @@ class MistaAudio(
         val mp = MediaPlayer()
         player = mp
         mp.setAudioAttributes(attributes)
+        volume().let { mp.setVolume(it, it) }
         mp.setOnPreparedListener {
             if (player !== mp) return@setOnPreparedListener
             prepared = true

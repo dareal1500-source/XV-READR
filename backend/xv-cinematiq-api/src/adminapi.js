@@ -290,6 +290,7 @@ async function opsRoute(request, env, me, path, m, url, need, fresh) {
   if (m === "POST" && path === "/music") { await audit("MUSIC_CHANGED", "add link"); return admin.addTrack(env, await body(request)); }
   if (m === "POST" && path === "/music/upload") { await audit("MUSIC_CHANGED", "upload"); return admin.uploadTrack(request, env, url); }
   if (m === "POST" && path === "/music/order") return admin.orderTracks(env, await body(request));
+  if (m === "PUT" && path === "/music/spotify") { await audit("MUSIC_CHANGED", "spotify link"); return admin.setSpotify(env, await body(request)); }
   const tm = path.match(/^\/music\/(\d{1,9})(\/toggle)?$/);
   if (tm && m === "DELETE" && !tm[2]) { await audit("MUSIC_CHANGED", `delete ${tm[1]}`); return admin.deleteTrack(env, Number(tm[1])); }
   if (tm && m === "POST" && tm[2]) return admin.toggleTrack(env, Number(tm[1]));
